@@ -7,31 +7,35 @@ import { RequirePermissions } from '../../roles/decorators/require-permissions.d
 import { RolesGuard } from '../../roles/guards/roles.guard.js';
 
 @Controller('detalle-pedidos')
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class DetailsOrderController {
   constructor(private readonly detailsOrderService: DetailsOrderService) {}
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @RequirePermissions('orders:create')
+  @RequirePermissions('details_orders:create')
   @Post()
   create(@Body() createDetailsOrderDto: CreateDetailsOrderDto) {
     return this.detailsOrderService.create(createDetailsOrderDto);
   }
 
+  @RequirePermissions('details_orders:read')
   @Get()
   findAll() {
     return this.detailsOrderService.findAll();
   }
 
+  @RequirePermissions('details_orders:read')
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.detailsOrderService.findOne(+id);
   }
 
+  @RequirePermissions('details_orders:update')
   @Put(':id')
   update(@Param('id') id: string, @Body() updateDetailsOrderDto: UpdateDetailsOrderDto) {
     return this.detailsOrderService.update(+id, updateDetailsOrderDto);
   }
 
+  @RequirePermissions('details_orders:delete')
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.detailsOrderService.remove(+id);

@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { ILike, Repository } from 'typeorm';
 import { Provider } from '../entities/provider.entity.js';
 import { CreateProviderDto } from '../dto/create-provider.dto.js';
 import { UpdateProviderDto } from '../dto/update-provider.dto.js';
@@ -12,8 +12,32 @@ export class ProvidersService {
     private readonly providersRepository: Repository<Provider>,
   ) {}
 
-  findAll() {
-    return this.providersRepository.find();
+  async findAll(page: number, limit: number, search?: string) {
+    const skip = (page - 1) * limit;
+
+    // 1. Construimos el filtro "where" dinámicamente
+    const where: any = {};
+
+    if (search) {
+      // Busca coincidencias en el nombre (ajusta 'name' si tu columna se llama diferente, ej: 'nombre' o 'code')
+      where.name = ILike(`%${search}%`);
+    }
+
+    // 2. Ejecutamos la consulta pasándole el "where"
+    const [items, total] = await this.providersRepository.findAndCount({
+      where, // 🟢 Agregamos los filtros aquí
+      skip,
+      take: limit,
+    });
+
+    return {
+      items,
+      meta: {
+        total,
+        page,
+        lastPage: Math.ceil(total / limit),
+      },
+    };
   }
 
   async findOne(id: number) {

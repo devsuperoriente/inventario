@@ -6,6 +6,9 @@ import { Batch } from '../entities/batch.entity.js';
 import { CreateBatchDto } from '../dto/create-batch.dto.js';
 import { InventoryMovement } from '../../inventory.movement/entities/inventory.movement.entity.js';
 import { TypeMovement } from '../../inventory.movement/entities/type.movement.entity.js';
+import { Product } from '../../products/entities/product.entity.js';
+import { ConservationMethod } from '../enums/conservation-method.enum.js';
+import { QualityStatus } from '../enums/quality-status.enum.js';
 
 describe('BatchsService', () => {
   let service: BatchsService;
@@ -189,6 +192,55 @@ describe('BatchsService', () => {
       typeMovement: { id: 6 },
     });
     expect(inventoryMovementsRepository.save).toHaveBeenCalledOnce();
+  });
+
+  it('updates the product prices from the newly created batch', async () => {
+    const createBatchDto = {
+      quantityInitial: 1,
+      expirationDate: new Date('2026-02-01'),
+      conservationMethod: ConservationMethod.REFRIGERACION,
+      qualityStatus: QualityStatus.ACEPTADO,
+      productId: 4,
+      providerId: 5,
+      priceUnitInGrOrMl: 2,
+    } satisfies CreateBatchDto;
+    const batchRepository = {
+      create: vi.fn((value) => value),
+      save: vi.fn(async (value) => ({ id: 1, ...value })),
+    };
+    const productRepository = {
+      findOne: vi.fn().mockResolvedValue({ id: 4, quantityInGrams: 10, priceUnit: 1.5 }),
+      save: vi.fn(),
+    };
+    const inventoryMovementsRepository = {
+      create: vi.fn((value) => value),
+      save: vi.fn(async (value) => value),
+    };
+    const typeMovementsRepository = {
+      findOne: vi.fn().mockResolvedValue({ id: 6, name: 'ENTRADA', isActive: true }),
+    };
+    repository.manager.transaction.mockImplementation((callback) =>
+      callback({
+        getRepository: (entity: typeof Batch | typeof Product | typeof InventoryMovement | typeof TypeMovement) => {
+          if (entity === Batch) return batchRepository;
+          if (entity === Product) return productRepository;
+          if (entity === InventoryMovement) return inventoryMovementsRepository;
+          return typeMovementsRepository;
+        },
+      }),
+    );
+
+    await service.create(createBatchDto, 7);
+
+    expect(productRepository.save).toHaveBeenCalledWith({
+      id: 4,
+      priceAfter: 1.5,
+      priceUnit: 2,
+    });
+    expect(productRepository.findOne).toHaveBeenCalledWith({
+      where: { id: 4 },
+      select: { id: true, quantityInGrams: true, priceUnit: true },
+    });
   });
 
   it('does not create a batch if the ENTRADA movement type is missing', async () => {

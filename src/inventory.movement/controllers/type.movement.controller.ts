@@ -2,6 +2,7 @@ import { Controller, Get, Post, Body, Param, Delete, Put } from '@nestjs/common'
 import { TypeMovementService } from '../services/type.movement.service.js';
 import { CreateTypeMovementDto } from '../dto/create-type.movement.dto.js';
 import { UpdateTypeMovementDto } from '../dto/update-type.movement.dto.js';
+import { RequirePermissions } from '../../roles/decorators/require-permissions.decorator.js';
 
 @Controller('tipos-movimiento')
 export class TypeMovementController {
@@ -27,6 +28,7 @@ export class TypeMovementController {
     return this.typeMovementService.update(+id, updateTypeMovementDto);
   }
 
+  @RequirePermissions('type_movements:delete')
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.typeMovementService.remove(+id);

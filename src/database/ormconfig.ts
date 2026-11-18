@@ -1,7 +1,9 @@
 import { DataSource } from 'typeorm';
 import { config } from 'dotenv';
 
-config();
+config({
+  path: `.env.${process.env.NODE_ENV || 'development'}`,
+});
 
 export default new DataSource({
   type: 'postgres',

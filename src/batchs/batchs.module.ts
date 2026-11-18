@@ -9,12 +9,12 @@ import { ProvidersService } from '../providers/services/providers.service.js';
 import { RolesModule } from '../roles/roles.module.js';
 import { InventoryMovement } from '../inventory.movement/entities/inventory.movement.entity.js';
 import { TypeMovement } from '../inventory.movement/entities/type.movement.entity.js';
-import { SiesaModule } from '../siesa/siesa.module.js';
+import { IsValidConservationTemperatureConstraint } from '../utils/validators/is-valid-conservation-temperature.validator.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Batch, Provider, InventoryMovement, TypeMovement]), SiesaModule, RolesModule],
+  imports: [TypeOrmModule.forFeature([Batch, Provider, InventoryMovement, TypeMovement]), RolesModule],
   controllers: [BatchsController, ProvidersController],
-  providers: [BatchsService, ProvidersService],
+  providers: [BatchsService, ProvidersService, IsValidConservationTemperatureConstraint],
   exports: [BatchsService, ProvidersService],
 })
 export class BatchsModule {}

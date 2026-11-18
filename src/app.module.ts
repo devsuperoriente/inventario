@@ -15,11 +15,13 @@ import { BatchsModule } from './batchs/batchs.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { RolesModule } from './roles/roles.module.js';
 import { SiesaModule } from './siesa/siesa.module.js';
+import { SiesaImportModule } from './siesa.import/siesa.import.module.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: `.env.${process.env.NODE_ENV || 'development'}`,
     }),
     TypeOrmModule.forRootAsync({
       useFactory: (configService: ConfigService<Env>) => ({
@@ -47,6 +49,7 @@ import { SiesaModule } from './siesa/siesa.module.js';
     AuthModule,
     RolesModule,
     SiesaModule,
+    SiesaImportModule,
   ],
 })
 export class AppModule {}

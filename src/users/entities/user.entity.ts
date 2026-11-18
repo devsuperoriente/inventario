@@ -4,6 +4,7 @@ import { Profile } from './profile.entity.js';
 import { Exclude } from 'class-transformer';
 import { OrderProduction } from '../../order.production/entities/order.production.entity.js';
 import { Role } from '../../roles/entities/role.entity.js';
+import { Batch } from '../../batchs/entities/batch.entity.js';
 
 @Entity({ name: 'users' })
 export class User {
@@ -36,4 +37,7 @@ export class User {
 
   @OneToMany(() => OrderProduction, (ordersProduction) => ordersProduction.user)
   ordersProduction: OrderProduction[];
+
+  @OneToMany(() => Batch, (batch) => batch.user)
+  batchs: Batch[];
 }

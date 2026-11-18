@@ -19,14 +19,11 @@ export class Product {
   @Column({ type: 'varchar', length: 30, unique: true })
   code: string;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'price_before_tax' })
-  priceBeforeTax: number;
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'price_unit' })
+  priceUnit: number;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'price_after_tax' })
-  priceAfterTax: number;
-
-  @Column({ type: 'decimal', precision: 5, scale: 2, nullable: true })
-  tax: number;
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'price_after' })
+  priceAfter: number;
 
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'stock_min' })
   stockMin: number;

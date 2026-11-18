@@ -12,13 +12,44 @@ export class ProductsService {
     private readonly productsRepository: Repository<Product>,
   ) {}
 
-  findAll() {
-    return this.productsRepository.find({
+  async findAll(page: number, limit: number, search?: string, categoryId?: number, unitId?: number) {
+    const skip = (page - 1) * limit;
+
+    // 1. Construimos el filtro "where" dinámicamente
+    const where: any = {};
+
+    if (search) {
+      // Busca coincidencias en el nombre (ajusta 'name' si tu columna se llama diferente, ej: 'nombre' o 'code')
+      where.name = ILike(`%${search}%`);
+    }
+
+    if (categoryId) {
+      where.category = { id: categoryId }; // Filtra por el ID de la categoría
+    }
+
+    if (unitId) {
+      where.unitsMeasurement = { id: unitId }; // Filtra por el ID de la unidad
+    }
+
+    // 2. Ejecutamos la consulta pasándole el "where"
+    const [items, total] = await this.productsRepository.findAndCount({
+      where, // 🟢 Agregamos los filtros aquí
       relations: {
         category: true,
         unitsMeasurement: true,
       },
+      skip,
+      take: limit,
     });
+
+    return {
+      items,
+      meta: {
+        total,
+        page,
+        lastPage: Math.ceil(total / limit),
+      },
+    };
   }
 
   async findOne(id: number) {

@@ -6,4 +6,10 @@ export interface Env {
   POSTGRES_PASSWORD: string;
   POSTGRES_DB: string;
   JWT_SECRET: string;
+  CONNI_KEY: string;
+  CONNI_TOKEN: string;
+  SIESA_API_URL?: string;
+  SIESA_COMPANY_ID?: string;
+  SIESA_QUERY_DESCRIPTION?: string;
+  REFERENCIA?: string;
 }

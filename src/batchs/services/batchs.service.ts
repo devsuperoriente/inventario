@@ -107,77 +107,98 @@ export class BatchsService {
     return batch;
   }
 
-  async create(createBatchDto: CreateBatchDto) {
-    const { providerId, productId, quantityInitial, quantityAvailable, ...fields } = createBatchDto;
-    if (quantityInitial === undefined || quantityInitial === null || !Number.isFinite(quantityInitial) || quantityInitial <= 0) {
-      throw new BadRequestException('La cantidad inicial del lote debe ser mayor que cero');
-    }
-    if (quantityAvailable !== undefined && quantityAvailable !== null && quantityAvailable !== quantityInitial) {
-      throw new BadRequestException('La cantidad disponible inicial debe coincidir con la cantidad inicial del lote');
-    }
+  async create(createBatchDto: CreateBatchDto, userId: number): Promise<Batch> {
+    const { providerId, productId, quantityInitial, quantityAvailable, priceUnitInGrOrMl, priceUnitInKgOrL: _priceUnitInKgOrL, ...fields } = createBatchDto;
+
+    // 1. Validar cantidades
+    this.validateInitialQuantities(quantityInitial, quantityAvailable);
 
     try {
       return await this.batchsRepository.manager.transaction(async (manager) => {
         const repository = manager.getRepository(Batch);
         const inventoryMovementsRepository = manager.getRepository(InventoryMovement);
-        const product = await manager.getRepository(Product).findOne({
+        const typeMovementsRepository = manager.getRepository(TypeMovement);
+        const productRepository = manager.getRepository(Product);
+
+        // 2. Buscar producto
+        const product = await productRepository.findOne({
           where: { id: productId },
           select: {
             id: true,
             quantityInGrams: true,
+            priceUnit: true,
           },
         });
-        const typeMovementsRepository = manager.getRepository(TypeMovement);
 
         if (!product) {
           throw new NotFoundException(`Product with ID ${productId} not found`);
         }
 
+        // 3. Calcular cantidades en gramos
         const quantityInGrams = quantityInitial * product.quantityInGrams;
+        const priceUnit = priceUnitInGrOrMl ?? 0;
 
+        // 4. Calcular promedio de temperaturas
+        const averageTemperature = this.calculateAverageTemperature([fields.temperature1, fields.temperature2, fields.temperature3]);
+
+        // 5. Guardar el precio actual como anterior antes de aplicar el nuevo
+        if (priceUnitInGrOrMl !== undefined) {
+          await productRepository.save({
+            id: product.id,
+            priceAfter: product.priceUnit,
+            priceUnit: priceUnitInGrOrMl,
+          });
+        }
+
+        // 6. Crear lote
         const batch = repository.create({
           ...fields,
-          quantityInitial : quantityInGrams,
+          averageTemperature,
+          user: { id: userId },
+          quantityInitial: quantityInGrams,
           quantityAvailable: quantityInGrams,
+          priceUnit: priceUnit,
           entryDate: fields.entryDate ?? new Date(),
-          code: 'TEMP',
           provider: { id: providerId },
           product: { id: productId },
         });
 
         const savedBatch = await repository.save(batch);
-        savedBatch.code = `L-${String(savedBatch.id).padStart(6, '0')}`;
 
-        const batchWithCode = await repository.save(savedBatch);
+        // 7. Buscar tipo de movimiento
         const entryType = await typeMovementsRepository.findOne({
-          where: { name: 'ENTRADA', isActive: true },
+          where: {
+            name: 'ENTRADA',
+            isActive: true,
+          },
         });
+
         if (!entryType) {
           throw new UnprocessableEntityException('No está configurado un tipo de movimiento activo llamado ENTRADA');
         }
 
+        // 8. Crear movimiento inicial
         const inventoryMovement = inventoryMovementsRepository.create({
           quantity: quantityInGrams,
           balancePrevius: 0,
           balanceCurrent: quantityInGrams,
-          date: batchWithCode.entryDate,
-          observation: `Entrada inicial del lote ${batchWithCode.code}`,
-          batch: { id: batchWithCode.id },
+          date: savedBatch.entryDate,
+          observation: `Entrada inicial del lote ${savedBatch.code}`,
+          batch: { id: savedBatch.id },
           typeMovement: { id: entryType.id },
         });
+
         await inventoryMovementsRepository.save(inventoryMovement);
 
-        return batchWithCode;
+        // 9. Retornar lote
+        return savedBatch;
       });
     } catch (error) {
       if (error instanceof HttpException) {
         throw error;
       }
-      if (error instanceof Error) {
-        throw new BadRequestException(error.message);
-      }
 
-      throw new BadRequestException('Error al crear el lote');
+      throw new InternalServerErrorException('Error al crear el lote');
     }
   }
 
@@ -232,5 +253,29 @@ export class BatchsService {
       this.logger.error(`Error al eliminar el lote ${id}: ${dbError.message}`, dbError.stack);
       throw new InternalServerErrorException('Ocurrió un error inesperado al eliminar el lote');
     }
+  }
+
+  // Validar cantidades iniciales
+  private validateInitialQuantities(quantityInitial: number | null | undefined, quantityAvailable: number | null | undefined): void {
+    if (quantityInitial === null || quantityInitial === undefined || !Number.isFinite(quantityInitial) || quantityInitial <= 0) {
+      throw new BadRequestException('La cantidad inicial del lote debe ser mayor que cero');
+    }
+
+    if (quantityAvailable !== null && quantityAvailable !== undefined && quantityAvailable !== quantityInitial) {
+      throw new BadRequestException('La cantidad disponible inicial debe coincidir con la cantidad inicial del lote');
+    }
+  }
+
+  // Calcular promedio de temperaturas
+  private calculateAverageTemperature(temperatures: (number | null | undefined)[]): number | null {
+    const values = temperatures.filter((value): value is number => value !== null && value !== undefined && Number.isFinite(value));
+
+    if (values.length === 0) {
+      return null;
+    }
+
+    const average = values.reduce((total, value) => total + value, 0) / values.length;
+
+    return Number(average.toFixed(2));
   }
 }

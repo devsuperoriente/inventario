@@ -81,6 +81,33 @@ order creation (`POST /pedidos` and `POST /detalle-pedidos`), production-order
 queries (`GET /ordenes-produccion`), production material consumption, and all
 batch/lot operations (`/batchs`).
 
+## Siesa inventory query
+
+The backend exposes `GET /siesa/consultas/entradas-directas` to query Siesa's
+`API_v2_Inventarios_Entradas_Directas` standard query. It requires a logged-in
+user with the `batches:manage` permission; the `recepcion de materia prima` and
+`admin` roles have access by default.
+
+```text
+GET /siesa/consultas/entradas-directas?numPag=1&tamPag=100&<filtro>=<valor>
+```
+
+The backend converts pagination into Siesa's `paginacion=numPag=1|tamPag=100`
+parameter and URL-encodes it. Additional single-value query parameters are
+forwarded as filters; at most 20 are accepted, each up to 500 characters.
+Page size is limited to 100. The response is returned as JSON when Siesa sends
+JSON, otherwise as text. Siesa requests have a 15-second timeout.
+
+`CONNI_KEY` and `CONNI_TOKEN` must be set in the backend environment. The
+optional `SIESA_API_URL`, `SIESA_COMPANY_ID`, and `SIESA_QUERY_DESCRIPTION`
+settings default to the QA endpoint and query shown above. Keep the credentials
+out of frontend code, URLs, logs, and version control.
+
+This integration intentionally implements the read-only method only. A
+registration method should be added as a separate, typed operation once its
+Siesa endpoint, HTTP method, request schema, and success/error response contract
+are confirmed; the query endpoint must not be used to write inventory.
+
 ## Production material requirements
 
 Recipes are linked to their finished product through `productId` when creating

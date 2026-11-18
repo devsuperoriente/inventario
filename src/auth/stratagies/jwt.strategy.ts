@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -6,7 +6,6 @@ import type { Request } from 'express';
 import { Env } from '../../env.model.js';
 import { Payload } from '../models/payload.js';
 import { AuthService } from '../services/auth.service.js';
-import { UnauthorizedException } from '@nestjs/common';
 
 function extractTokenFromCookie(req: Request): string | null {
   return req?.cookies?.access_token ?? null;

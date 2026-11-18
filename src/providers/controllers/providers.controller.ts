@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Delete, ParseIntPipe, Put } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Delete, ParseIntPipe, Put, Query } from '@nestjs/common';
 import { ProvidersService } from '../services/providers.service.js';
 import { CreateProviderDto } from '../dto/create-provider.dto.js';
 import { UpdateProviderDto } from '../dto/update-provider.dto.js';
@@ -8,8 +8,8 @@ export class ProvidersController {
   constructor(private readonly providersService: ProvidersService) {}
 
   @Get()
-  getProviders() {
-    return this.providersService.findAll();
+  findAll(@Query('page') page: string = '1', @Query('limit') limit: string = '10', @Query('search') search?: string) {
+    return this.providersService.findAll(+page, +limit, search);
   }
 
   @Get(':id')

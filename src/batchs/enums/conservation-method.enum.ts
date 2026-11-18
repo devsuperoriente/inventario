@@ -1,0 +1,5 @@
+export enum ConservationMethod {
+  REFRIGERACION = 'REFRIGERACION',
+  AMBIENTE = 'AMBIENTE',
+  CONGELADO = 'CONGELADO',
+}

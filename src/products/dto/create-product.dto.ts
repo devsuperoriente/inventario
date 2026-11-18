@@ -11,15 +11,11 @@ export class CreateProductDto {
 
   @IsNumber()
   @IsOptional()
-  priceBeforeTax: number;
+  priceUnit: number;
 
   @IsNumber()
   @IsOptional()
-  priceAfterTax: number;
-
-  @IsNumber()
-  @IsOptional()
-  tax: number;
+  priceAfter: number;
 
   @IsNumber()
   @IsOptional()

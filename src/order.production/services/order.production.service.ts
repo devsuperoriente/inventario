@@ -121,8 +121,8 @@ export class OrderProductionService {
       throw new NotFoundException(`Production order with ID ${id} not found`);
     }
 
-    if (orderProduction.state.name !== 'EN DOSIFICACION') {
-      throw new UnprocessableEntityException(`Solo se pueden consumir materiales para órdenes EN DOSIFICACION`);
+    if (orderProduction.state.name !== 'PENDIENTE') {
+      throw new UnprocessableEntityException(`Solo se pueden consumir materiales para órdenes PENDIENTE`);
     }
 
     return orderProduction;
