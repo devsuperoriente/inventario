@@ -1,11 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DetailsRecipeService } from './details.recipe.service.js';
-import { DetailsRecipe } from '../entities/details.recipe.entity.js';
+import { RecipeDetailService } from './details.recipe.service.js';
+import { RecipeDetail } from '../entities/details.recipe.entity.js';
 
 describe('DetailsRecipeService', () => {
-  let service: DetailsRecipeService;
+  let service: RecipeDetailService;
   let repository: {
     find: ReturnType<typeof vi.fn>;
     findOne: ReturnType<typeof vi.fn>;
@@ -24,10 +24,10 @@ describe('DetailsRecipeService', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [DetailsRecipeService, { provide: getRepositoryToken(DetailsRecipe), useValue: repository }],
+      providers: [RecipeDetailService, { provide: getRepositoryToken(RecipeDetail), useValue: repository }],
     }).compile();
 
-    service = module.get<DetailsRecipeService>(DetailsRecipeService);
+    service = module.get<RecipeDetailService>(RecipeDetailService);
   });
 
   it('should be defined', () => {
@@ -60,7 +60,7 @@ describe('DetailsRecipeService', () => {
   });
 
   it('updates recipe details', async () => {
-    const details = { id: 1, amount: 12.5, observation: 'Preparación' } as DetailsRecipe;
+    const details = { id: 1, amount: 12.5, observation: 'Preparación' } as RecipeDetail;
     const updatedDetails = { id: 1, amount: 14, observation: 'Preparación actualizada' };
     repository.findOne.mockResolvedValue(details);
     repository.merge.mockReturnValue(updatedDetails);
@@ -72,7 +72,7 @@ describe('DetailsRecipeService', () => {
   });
 
   it('removes existing recipe details', async () => {
-    const details = { id: 1, amount: 12.5, observation: 'Preparación' } as DetailsRecipe;
+    const details = { id: 1, amount: 12.5, observation: 'Preparación' } as RecipeDetail;
     repository.findOne.mockResolvedValue(details);
 
     await expect(service.remove(1)).resolves.toBeUndefined();

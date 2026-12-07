@@ -2,15 +2,18 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException, 
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { EntityManager } from 'typeorm';
-import { CreateOrderProductionDto } from '../dto/create-order.production.dto.js';
-import { UpdateOrderProductionDto } from '../dto/update-order.production.dto.js';
-import { OrderProduction } from '../entities/order.production.entity.js';
+import { CreateProductionOrderDto } from '../dto/create-order.production.dto.js';
+import { UpdateProductionOrderDto } from '../dto/update-order.production.dto.js';
+import { ProductionOrder } from '../entities/order.production.entity.js';
 import { Recipe } from '../../recipe/entities/recipe.entity.js';
-import { parsePositiveModelDecimal, multiplyAndDivideDecimals, addDecimalStrings, decimalToScaledInteger, roundDecimalToScale, scaledIntegerToDecimal } from '../utils/decimal-quantity.js';
+import { parsePositiveModelDecimal, parseNonNegativeModelDecimal, multiplyDecimals, multiplyAndDivideDecimals, addDecimalStrings, decimalToScaledInteger, roundDecimalToScale, scaledIntegerToDecimal } from '../utils/decimal-quantity.js';
 import { Batch } from '../../batchs/entities/batch.entity.js';
 import { RawMaterialConsumption } from '../../raw.material.consumption/entities/raw.material.consumption.entity.js';
 import { InventoryMovement } from '../../inventory.movement/entities/inventory.movement.entity.js';
-import { TypeMovement } from '../../inventory.movement/entities/type.movement.entity.js';
+import { MovementType } from '../../inventory.movement/entities/type.movement.entity.js';
+import { State } from '../entities/state.entity.js';
+import { FinishedBatchService } from '../../finished.batch/services/finished.batch.service.js';
+import { FinalizeProductionOrderDto } from '../dto/finalize-production-order.dto.js';
 
 export interface RequiredMaterial {
   id: number;
@@ -23,11 +26,16 @@ export interface RequiredMaterial {
   cantidadRequerida: string;
 }
 
+type CalculatedMaterial = RequiredMaterial & {
+  averagePrice: number | string | null;
+};
+
 type PlannedConsumption = {
-  material: RequiredMaterial;
+  material: CalculatedMaterial;
   batch: Batch;
   quantity: bigint;
   previousBalance: bigint;
+  averagePrice: ReturnType<typeof parseNonNegativeModelDecimal>;
 };
 
 type MaterialConsumptionResult = {
@@ -45,16 +53,17 @@ type MaterialConsumptionResult = {
 };
 
 @Injectable()
-export class OrderProductionService {
+export class ProductionOrderService {
   constructor(
-    @InjectRepository(OrderProduction)
-    private readonly orderProductionsRepository: Repository<OrderProduction>,
+    @InjectRepository(ProductionOrder)
+    private readonly productionOrderRepository: Repository<ProductionOrder>,
     @InjectRepository(Recipe)
     private readonly recipesRepository: Repository<Recipe>,
+    private readonly finishedBatchService: FinishedBatchService,
   ) {}
 
   findAll() {
-    return this.orderProductionsRepository.find({
+    return this.productionOrderRepository.find({
       relations: {
         state: true,
         product: true,
@@ -64,7 +73,7 @@ export class OrderProductionService {
   }
 
   async findOne(id: number) {
-    const orderProduction = await this.orderProductionsRepository.findOne({
+    const orderProduction = await this.productionOrderRepository.findOne({
       where: { id },
       relations: { state: true, product: { category: true } },
     });
@@ -86,12 +95,17 @@ export class OrderProductionService {
         name: recipe.name,
         baseYield: recipe.baseYield,
       },
-      insumos: materials,
+      insumos: materials.map(({ id: materialId, nombre, unidadMedida, cantidadRequerida }) => ({
+        id: materialId,
+        nombre,
+        unidadMedida,
+        cantidadRequerida,
+      })),
     };
   }
 
   async consumeRequiredMaterials(id: number) {
-    return this.orderProductionsRepository.manager.transaction((manager) => this.consumeMaterialsInTransaction(id, manager));
+    return this.productionOrderRepository.manager.transaction((manager) => this.consumeMaterialsInTransaction(id, manager));
   }
 
   private async consumeMaterialsInTransaction(id: number, manager: EntityManager) {
@@ -103,6 +117,8 @@ export class OrderProductionService {
     const plannedConsumptions = await this.planMaterialConsumptions(materials, manager.getRepository(Batch));
     const consumptionResults = await this.persistMaterialConsumptions(id, orderProduction, exitType, plannedConsumptions, manager);
 
+    orderProduction.state.id = 3;
+    await manager.getRepository(ProductionOrder).save(orderProduction);
     return {
       orden: { id, numberOrder: orderProduction.numberOrder },
       receta: { id: recipe.id, code: recipe.code, name: recipe.name },
@@ -110,8 +126,8 @@ export class OrderProductionService {
     };
   }
 
-  private async getOrderForMaterialConsumption(id: number, manager: EntityManager): Promise<OrderProduction> {
-    const orderProduction = await manager.getRepository(OrderProduction).findOne({
+  private async getOrderForMaterialConsumption(id: number, manager: EntityManager): Promise<ProductionOrder> {
+    const orderProduction = await manager.getRepository(ProductionOrder).findOne({
       where: { id },
       lock: { mode: 'pessimistic_write' },
       relations: { state: true, product: { category: true } },
@@ -138,8 +154,8 @@ export class OrderProductionService {
     }
   }
 
-  private async getExitMovementType(manager: EntityManager): Promise<TypeMovement> {
-    const exitType = await manager.getRepository(TypeMovement).findOne({
+  private async getExitMovementType(manager: EntityManager): Promise<MovementType> {
+    const exitType = await manager.getRepository(MovementType).findOne({
       where: { name: 'SALIDA', isActive: true },
     });
 
@@ -150,8 +166,8 @@ export class OrderProductionService {
     return exitType;
   }
 
-  private aggregateRequiredMaterials(materials: RequiredMaterial[]): RequiredMaterial[] {
-    const totals = new Map<number, RequiredMaterial>();
+  private aggregateRequiredMaterials(materials: CalculatedMaterial[]): CalculatedMaterial[] {
+    const totals = new Map<number, CalculatedMaterial>();
     for (const material of materials) {
       const current = totals.get(material.id);
       totals.set(material.id, current ? { ...current, cantidadRequerida: addDecimalStrings(current.cantidadRequerida, material.cantidadRequerida) } : material);
@@ -159,10 +175,11 @@ export class OrderProductionService {
     return [...totals.values()].sort((left, right) => left.id - right.id);
   }
 
-  private async planMaterialConsumptions(materials: RequiredMaterial[], batchRepository: Repository<Batch>): Promise<PlannedConsumption[]> {
+  private async planMaterialConsumptions(materials: CalculatedMaterial[], batchRepository: Repository<Batch>): Promise<PlannedConsumption[]> {
     const plannedConsumptions: PlannedConsumption[] = [];
 
     for (const material of this.aggregateRequiredMaterials(materials)) {
+      const averagePrice = this.parseAveragePrice(material);
       const requiredQuantityText = roundDecimalToScale(material.cantidadRequerida, 2);
       const requiredQuantity = parsePositiveModelDecimal(requiredQuantityText, `La cantidad requerida de ${material.nombre}`);
       const requiredCents = decimalToScaledInteger(requiredQuantity, 2);
@@ -184,7 +201,7 @@ export class OrderProductionService {
       for (const { batch, balance } of eligibleBatches) {
         if (remainingCents === 0n) break;
         const quantity = balance < remainingCents ? balance : remainingCents;
-        plannedConsumptions.push({ material, batch, quantity, previousBalance: balance });
+        plannedConsumptions.push({ material, batch, quantity, previousBalance: balance, averagePrice });
         remainingCents -= quantity;
       }
     }
@@ -192,7 +209,7 @@ export class OrderProductionService {
     return plannedConsumptions;
   }
 
-  private async persistMaterialConsumptions(id: number, orderProduction: OrderProduction, exitType: TypeMovement, plannedConsumptions: PlannedConsumption[], manager: EntityManager): Promise<MaterialConsumptionResult[]> {
+  private async persistMaterialConsumptions(id: number, orderProduction: ProductionOrder, exitType: MovementType, plannedConsumptions: PlannedConsumption[], manager: EntityManager): Promise<MaterialConsumptionResult[]> {
     const batchRepository = manager.getRepository(Batch);
     const consumptionsRepository = manager.getRepository(RawMaterialConsumption);
     const inventoryMovementsRepository = manager.getRepository(InventoryMovement);
@@ -202,12 +219,21 @@ export class OrderProductionService {
     const consumptionsToInsert: RawMaterialConsumption[] = [];
     const movementsToInsert: InventoryMovement[] = [];
 
-    for (const { batch, material, quantity, previousBalance } of plannedConsumptions) {
+    for (const { batch, material, quantity, previousBalance, averagePrice } of plannedConsumptions) {
       const quantityText = scaledIntegerToDecimal(quantity, 2);
       const currentBalance = previousBalance - quantity;
       const currentBalanceText = scaledIntegerToDecimal(currentBalance, 2);
       const previousBalanceText = scaledIntegerToDecimal(previousBalance, 2);
       const orderNumber = orderProduction.numberOrder ?? id;
+      const priceTotalInGrOrMl = roundDecimalToScale(multiplyDecimals(parsePositiveModelDecimal(quantityText, `La cantidad consumida de ${material.nombre}`), averagePrice), 2);
+      try {
+        parseNonNegativeModelDecimal(priceTotalInGrOrMl, `El costo del consumo de ${material.nombre}`);
+      } catch (error) {
+        if (error instanceof BadRequestException) {
+          throw new UnprocessableEntityException(`El costo del consumo de ${material.nombre} excede la precisión permitida`);
+        }
+        throw error;
+      }
 
       batch.quantityAvailable = currentBalanceText;
       batchesToUpdate.push(batch);
@@ -215,6 +241,7 @@ export class OrderProductionService {
       consumptionsToInsert.push(
         consumptionsRepository.create({
           quantity: quantityText,
+          priceTotalInGrOrMl,
           date: consumptionDate,
           observation: `Consumo de ${material.nombre} para la orden ${orderNumber}`,
           batch: { id: batch.id },
@@ -259,11 +286,22 @@ export class OrderProductionService {
     return [...results.values()];
   }
 
-  private async calculateRequiredMaterials(orderProduction: OrderProduction, recipesRepository: Repository<Recipe>): Promise<{ recipe: Recipe; materials: RequiredMaterial[] }> {
+  private parseAveragePrice(material: CalculatedMaterial): ReturnType<typeof parseNonNegativeModelDecimal> {
+    try {
+      return parseNonNegativeModelDecimal(material.averagePrice, `El precio promedio de ${material.nombre}`);
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw new UnprocessableEntityException(`El producto ${material.nombre} no tiene un precio promedio válido para registrar el consumo`);
+      }
+      throw error;
+    }
+  }
+
+  private async calculateRequiredMaterials(orderProduction: ProductionOrder, recipesRepository: Repository<Recipe>): Promise<{ recipe: Recipe; materials: CalculatedMaterial[] }> {
     if (!orderProduction.product) {
       throw new UnprocessableEntityException(`La orden ${orderProduction.id} no tiene un producto final válido`);
     }
-    if (orderProduction.product.category.id !== 2) {
+    if (orderProduction.product.category.id !== 3) {
       throw new UnprocessableEntityException(`El producto ${orderProduction.product.id} de la orden ${orderProduction.id} no pertenece a la categoría 2`);
     }
     const scheduledQuantity = parsePositiveModelDecimal(orderProduction.quantitySheduled, 'La cantidad programada de la orden');
@@ -319,18 +357,19 @@ export class OrderProductionService {
           abreviatura: detail.product.unitsMeasurement.abbreviation,
         },
         cantidadRequerida: multiplyAndDivideDecimals(amount, scheduledQuantity, baseYield),
+        averagePrice: detail.product.averagePrice,
       };
     });
 
     return { recipe, materials };
   }
 
-  async create(createOrderProductionDto: CreateOrderProductionDto, userId: number) {
+  async create(createOrderProductionDto: CreateProductionOrderDto, userId: number) {
     try {
       const { stateId, productId, ...fields } = createOrderProductionDto;
 
-      return await this.orderProductionsRepository.manager.transaction(async (manager) => {
-        const repository = manager.getRepository(OrderProduction);
+      return await this.productionOrderRepository.manager.transaction(async (manager) => {
+        const repository = manager.getRepository(ProductionOrder);
 
         const order = repository.create({
           ...fields,
@@ -355,16 +394,16 @@ export class OrderProductionService {
     }
   }
 
-  async update(id: number, updateOrderProductionDto: UpdateOrderProductionDto) {
+  async update(id: number, updateOrderProductionDto: UpdateProductionOrderDto) {
     const orderProduction = await this.findOne(id);
     const { stateId, productId, ...orderProductionFields } = updateOrderProductionDto;
     try {
-      const updatedOrderProduction = this.orderProductionsRepository.merge(orderProduction, {
+      const updatedOrderProduction = this.productionOrderRepository.merge(orderProduction, {
         ...orderProductionFields,
         ...(stateId !== undefined ? { state: { id: stateId } } : {}),
         ...(productId !== undefined ? { product: { id: productId } } : {}),
       });
-      await this.orderProductionsRepository.save(updatedOrderProduction);
+      await this.productionOrderRepository.save(updatedOrderProduction);
       return await this.findOne(id);
     } catch (error) {
       if (error instanceof Error) {
@@ -374,10 +413,55 @@ export class OrderProductionService {
     }
   }
 
+  async updateWhithProductFinished(id: number, finalizeProductionOrderDto: FinalizeProductionOrderDto) {
+    return this.productionOrderRepository.manager.transaction(async (manager) => {
+      const orderRepository = manager.getRepository(ProductionOrder);
+      const orderProduction = await orderRepository.findOne({
+        where: { id },
+        relations: { state: true, product: true },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!orderProduction) {
+        throw new NotFoundException(`Production order with ID ${id} not found`);
+      }
+
+      const finalizedState = await manager.getRepository(State).findOneBy({ name: 'FINALIZADA' });
+      if (!finalizedState) {
+        throw new UnprocessableEntityException('No está configurado el estado FINALIZADA');
+      }
+
+      const entryType = await manager.getRepository(MovementType).findOne({
+        where: { name: 'ENTRADA', isActive: true },
+      });
+      if (!entryType) {
+        throw new UnprocessableEntityException('No está configurado un tipo de movimiento activo llamado ENTRADA');
+      }
+
+      orderProduction.quantityProduced = finalizeProductionOrderDto.quantityProduced;
+      orderProduction.state = finalizedState;
+      const updatedOrder = await orderRepository.save(orderProduction);
+      const finishedBatch = await this.finishedBatchService.createForProductionOrder(manager, updatedOrder, finalizeProductionOrderDto);
+      const inventoryMovementRepository = manager.getRepository(InventoryMovement);
+      const inventoryMovement = await inventoryMovementRepository.save(inventoryMovementRepository.create({
+        quantity: finishedBatch.quantityProduced,
+        balancePrevius: 0,
+        balanceCurrent: finishedBatch.quantityProduced,
+        date: finishedBatch.productionDate,
+        observation: `Entrada por finalización de la orden ${updatedOrder.numberOrder ?? id} - lote ${finishedBatch.codeBatch}`,
+        batch: null,
+        product: { id: updatedOrder.product.id },
+        ordersProduction: { id },
+        typeMovement: { id: entryType.id },
+      }));
+
+      return { orden: updatedOrder, loteTerminado: finishedBatch, movimientoInventario: inventoryMovement };
+    });
+  }
+
   async remove(id: number) {
     const orderProduction = await this.findOne(id);
     try {
-      await this.orderProductionsRepository.remove(orderProduction);
+      await this.productionOrderRepository.remove(orderProduction);
       return {
         success: true,
         message: 'Orden de producción eliminada correctamente',

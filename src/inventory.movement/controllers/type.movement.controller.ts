@@ -1,15 +1,15 @@
 import { Controller, Get, Post, Body, Param, Delete, Put } from '@nestjs/common';
-import { TypeMovementService } from '../services/type.movement.service.js';
-import { CreateTypeMovementDto } from '../dto/create-type.movement.dto.js';
-import { UpdateTypeMovementDto } from '../dto/update-type.movement.dto.js';
+import { MovementTypeService } from '../services/type.movement.service.js';
+import { CreateMovementTypeDto } from '../dto/create-type.movement.dto.js';
+import { UpdateMovementTypeDto } from '../dto/update-type.movement.dto.js';
 import { RequirePermissions } from '../../roles/decorators/require-permissions.decorator.js';
 
 @Controller('tipos-movimiento')
-export class TypeMovementController {
-  constructor(private readonly typeMovementService: TypeMovementService) {}
+export class MovementTypeController {
+  constructor(private readonly typeMovementService: MovementTypeService) {}
 
   @Post()
-  create(@Body() createTypeMovementDto: CreateTypeMovementDto) {
+  create(@Body() createTypeMovementDto: CreateMovementTypeDto) {
     return this.typeMovementService.create(createTypeMovementDto);
   }
 
@@ -24,7 +24,7 @@ export class TypeMovementController {
   }
 
   @Put(':id')
-  update(@Param('id') id: string, @Body() updateTypeMovementDto: UpdateTypeMovementDto) {
+  update(@Param('id') id: string, @Body() updateTypeMovementDto: UpdateMovementTypeDto) {
     return this.typeMovementService.update(+id, updateTypeMovementDto);
   }
 

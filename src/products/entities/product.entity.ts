@@ -1,12 +1,14 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { Category } from './category.entity.js';
-import { UnitsMeasurement } from './units.measurement.entity.js';
-import { DetailsRecipe } from '../../recipe/entities/details.recipe.entity.js';
+import { MeasurementUnit } from './units.measurement.entity.js';
+import { RecipeDetail } from '../../recipe/entities/details.recipe.entity.js';
 import { Recipe } from '../../recipe/entities/recipe.entity.js';
-import { DetailsOrder } from '../../order/entities/details.order.entity.js';
-import { OrderProduction } from '../../order.production/entities/order.production.entity.js';
+import { OrderDetail } from '../../order/entities/details.order.entity.js';
+import { ProductionOrder } from '../../order.production/entities/order.production.entity.js';
 import { Batch } from '../../batchs/entities/batch.entity.js';
+import { FinishedBatch } from '../../finished.batch/entities/finished.batch.entity.js';
+import { InventoryMovement } from '../../inventory.movement/entities/inventory.movement.entity.js';
 
 @Entity({ name: 'products' })
 export class Product {
@@ -19,6 +21,9 @@ export class Product {
   @Column({ type: 'varchar', length: 30, unique: true })
   code: string;
 
+  @Column({ type: 'varchar', length: 10, nullable: true, name: 'abbreviation_unit_siesa' })
+  abbreviationUnitSiesa: string | null;
+
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'price_unit' })
   priceUnit: number;
 
@@ -27,6 +32,9 @@ export class Product {
 
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'stock_min' })
   stockMin: number;
+
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'average_price',  })
+  averagePrice: number | string | null;
 
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'quantity_in_grams' })
   quantityInGrams: number;
@@ -41,22 +49,28 @@ export class Product {
   @JoinColumn({ name: 'category_id' })
   category: Relation<Category>;
 
-  @ManyToOne(() => UnitsMeasurement, (unitsMeasurement) => unitsMeasurement.products, { nullable: false })
+  @ManyToOne(() => MeasurementUnit, (unitsMeasurement) => unitsMeasurement.products, { nullable: false })
   @JoinColumn({ name: 'units_measurement_id' })
-  unitsMeasurement: Relation<UnitsMeasurement>;
+  unitsMeasurement: Relation<MeasurementUnit>;
 
-  @OneToMany(() => DetailsRecipe, (detail) => detail.product)
-  detailsRecipe: Relation<DetailsRecipe>[];
+  @OneToMany(() => RecipeDetail, (detail) => detail.product)
+  detailsRecipe: Relation<RecipeDetail>[];
 
   @OneToOne(() => Recipe, (recipe) => recipe.product, { nullable: true })
   recipe: Relation<Recipe>;
 
-  @OneToMany(() => DetailsOrder, (orderDetail) => orderDetail.product)
-  detailsOrder: Relation<DetailsOrder>[];
+  @OneToMany(() => OrderDetail, (orderDetail) => orderDetail.product)
+  detailsOrder: Relation<OrderDetail>[];
 
-  @OneToMany(() => OrderProduction, (orderProduction) => orderProduction.product)
-  ordersProduction: Relation<OrderProduction>[];
+  @OneToMany(() => ProductionOrder, (orderProduction) => orderProduction.product)
+  ordersProduction: Relation<ProductionOrder>[];
 
   @OneToMany(() => Batch, (batch) => batch.product)
   batchs: Relation<Batch>[];
+
+  @OneToMany(() => FinishedBatch, (finishedBatch) => finishedBatch.product)
+  finishedBatches: Relation<FinishedBatch>[];
+
+  @OneToMany(() => InventoryMovement, (inventoryMovement) => inventoryMovement.product)
+  inventoryMovements: Relation<InventoryMovement>[];
 }

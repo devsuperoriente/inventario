@@ -1,16 +1,16 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { UnitsMeasurementController } from './units.measurement.controller.js';
-import { UnitsMeasurementService } from '../services/units.measurement.service.js';
+import { MeasurementUnitController } from './units.measurement.controller.js';
+import { MeasurementUnitService } from '../services/units.measurement.service.js';
 
 describe('UnitsMeasurementController', () => {
-  let controller: UnitsMeasurementController;
+  let controller: MeasurementUnitController;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      controllers: [UnitsMeasurementController],
+      controllers: [MeasurementUnitController],
       providers: [
         {
-          provide: UnitsMeasurementService,
+          provide: MeasurementUnitService,
           useValue: {
             create: vi.fn(),
             findAll: vi.fn(),
@@ -22,7 +22,7 @@ describe('UnitsMeasurementController', () => {
       ],
     }).compile();
 
-    controller = module.get<UnitsMeasurementController>(UnitsMeasurementController);
+    controller = module.get<MeasurementUnitController>(MeasurementUnitController);
   });
 
   it('should be defined', () => {

@@ -1,8 +1,8 @@
 import { Column, CreateDateColumn, Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { Product } from './product.entity.js';
 
-@Entity({ name: 'units_measurement' })
-export class UnitsMeasurement {
+@Entity({ name: 'measurement_units' })
+export class MeasurementUnit {
   @PrimaryGeneratedColumn()
   id: number;
 

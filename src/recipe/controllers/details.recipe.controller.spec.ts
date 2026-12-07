@@ -1,16 +1,16 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { DetailsRecipeController } from './details.recipe.controller.js';
-import { DetailsRecipeService } from '../services/details.recipe.service.js';
+import { RecipeDetailController } from './details.recipe.controller.js';
+import { RecipeDetailService } from '../services/details.recipe.service.js';
 
 describe('DetailsRecipeController', () => {
-  let controller: DetailsRecipeController;
+  let controller: RecipeDetailController;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      controllers: [DetailsRecipeController],
+      controllers: [RecipeDetailController],
       providers: [
         {
-          provide: DetailsRecipeService,
+          provide: RecipeDetailService,
           useValue: {
             create: vi.fn(),
             findAll: vi.fn(),
@@ -22,7 +22,7 @@ describe('DetailsRecipeController', () => {
       ],
     }).compile();
 
-    controller = module.get<DetailsRecipeController>(DetailsRecipeController);
+    controller = module.get<RecipeDetailController>(RecipeDetailController);
   });
 
   it('should be defined', () => {

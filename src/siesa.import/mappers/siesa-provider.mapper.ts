@@ -1,18 +1,18 @@
-export interface SiesaThirdParty {
+export interface SiesaProvider {
   f200_nit: string;
-  f200_razon_social: string;
+  f202_descripcion_sucursal: string;
 }
 
-export interface ThirdPartyImportItem {
+export interface ProviderImportItem {
   reference: string;
   name: string;
 }
 
-export class SiesaThirdPartyMapper {
-  static fromSiesa(item: SiesaThirdParty): ThirdPartyImportItem {
+export class SiesaProviderMapper {
+  static fromSiesa(item: SiesaProvider): ProviderImportItem {
     return {
       reference: String(item.f200_nit),
-      name: String(item.f200_razon_social),
+      name: String(item.f202_descripcion_sucursal),
     };
   }
 }

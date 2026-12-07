@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import { IsDate, IsNumber, IsOptional, IsString } from 'class-validator';
 
-export class CreateOrderProductionDto {
+export class CreateProductionOrderDto {
   @IsString()
   @IsOptional()
   numberOrder: string;

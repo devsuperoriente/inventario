@@ -103,6 +103,19 @@ optional `SIESA_API_URL`, `SIESA_COMPANY_ID`, and `SIESA_QUERY_DESCRIPTION`
 settings default to the QA endpoint and query shown above. Keep the credentials
 out of frontend code, URLs, logs, and version control.
 
+The Siesa endpoint URL can be read or changed by an authenticated administrator
+through `GET /siesa/configuracion/url` and `PUT /siesa/configuracion/url`.
+Send the new URL as JSON, for example:
+
+```json
+{ "apiUrl": "https://serviciosqa.siesacloud.com/api/siesa/v3/ejecutarconsultaestandar" }
+```
+
+The URL is stored in PostgreSQL and used by subsequent Siesa queries. Only
+HTTPS URLs without embedded credentials or fragments are accepted. Run
+`npm run migration:run` before using this setting; updating it requires the
+`siesa:manage` permission.
+
 This integration intentionally implements the read-only method only. A
 registration method should be added as a separate, typed operation once its
 Siesa endpoint, HTTP method, request schema, and success/error response contract

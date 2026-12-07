@@ -3,8 +3,8 @@ import type { Relation } from 'typeorm';
 import { Order } from './order.entity.js';
 import { Product } from '../../products/entities/product.entity.js';
 
-@Entity({ name: 'details_order' })
-export class DetailsOrder {
+@Entity({ name: 'order_details' })
+export class OrderDetail {
   @PrimaryGeneratedColumn()
   id: number;
 

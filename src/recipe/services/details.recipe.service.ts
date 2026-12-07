@@ -1,19 +1,19 @@
 import { BadRequestException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CreateDetailsRecipeDto } from '../dto/create-details.recipe.dto.js';
-import { UpdateDetailsRecipeDto } from '../dto/update-details.recipe.dto.js';
-import { DetailsRecipe } from '../entities/details.recipe.entity.js';
+import { CreateRecipeDetailDto } from '../dto/create-details.recipe.dto.js';
+import { UpdateRecipeDetailDto } from '../dto/update-details.recipe.dto.js';
+import { RecipeDetail } from '../entities/details.recipe.entity.js';
 
 @Injectable()
-export class DetailsRecipeService {
+export class RecipeDetailService {
   constructor(
-    @InjectRepository(DetailsRecipe)
-    private readonly detailsRecipeRepository: Repository<DetailsRecipe>,
+    @InjectRepository(RecipeDetail)
+    private readonly recipeDetailRepository: Repository<RecipeDetail>,
   ) {}
 
   findAll() {
-    return this.detailsRecipeRepository.find({
+    return this.recipeDetailRepository.find({
       relations: {
         product: {
           unitsMeasurement: true,
@@ -24,7 +24,7 @@ export class DetailsRecipeService {
   }
 
   async findOne(id: number) {
-    const detailsRecipe = await this.detailsRecipeRepository.findOne({
+    const detailsRecipe = await this.recipeDetailRepository.findOne({
       where: { id },
       relations: {
         product: true,
@@ -37,9 +37,9 @@ export class DetailsRecipeService {
     return detailsRecipe;
   }
 
-  async create(createDetailsRecipeDto: CreateDetailsRecipeDto) {
+  async create(createDetailsRecipeDto: CreateRecipeDetailDto) {
     try {
-      const orderProduction = await this.detailsRecipeRepository.save({
+      const orderProduction = await this.recipeDetailRepository.save({
         ...createDetailsRecipeDto,
         recipe: { id: createDetailsRecipeDto.recipeId },
         product: { id: createDetailsRecipeDto.productId },
@@ -53,13 +53,13 @@ export class DetailsRecipeService {
     }
   }
 
-  async update(id: number, updateDetailsRecipeDto: UpdateDetailsRecipeDto) {
+  async update(id: number, updateDetailsRecipeDto: UpdateRecipeDetailDto) {
     try {
       const detailsRecipe = await this.findOne(id);
 
       const { productId, recipeId, ...detailData } = updateDetailsRecipeDto;
 
-      const updatedDetailOrder = this.detailsRecipeRepository.merge(detailsRecipe, detailData);
+      const updatedDetailOrder = this.recipeDetailRepository.merge(detailsRecipe, detailData);
 
       // Actualizar las relaciones solo si llegan en el DTO
       if (productId !== undefined) {
@@ -70,10 +70,10 @@ export class DetailsRecipeService {
         updatedDetailOrder.recipe = { id: recipeId } as any;
       }
 
-      await this.detailsRecipeRepository.save(updatedDetailOrder);
+      await this.recipeDetailRepository.save(updatedDetailOrder);
 
       // Retornar el producto actualizado con sus relaciones
-      return await this.detailsRecipeRepository.findOne({
+      return await this.recipeDetailRepository.findOne({
         where: { id },
         relations: {
           product: true,
@@ -91,7 +91,7 @@ export class DetailsRecipeService {
   async remove(id: number) {
     const detailsRecipe = await this.findOne(id);
     try {
-      await this.detailsRecipeRepository.remove(detailsRecipe);
+      await this.recipeDetailRepository.remove(detailsRecipe);
       return {
         success: true,
         message: 'Detalle de receta eliminada  correctamente',

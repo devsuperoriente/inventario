@@ -1,34 +1,34 @@
 import { Controller, Get, Post, Body, Param, Delete, Put } from '@nestjs/common';
-import { UnitsMeasurementService } from '../services/units.measurement.service.js';
-import { CreateUnitsMeasurementDto } from '../dto/create-units.measurement.dto.js';
-import { UpdateUnitsMeasurementDto } from '../dto/update-units.measurement.dto.js';
+import { MeasurementUnitService } from '../services/units.measurement.service.js';
+import { CreateMeasurementUnitDto } from '../dto/create-units.measurement.dto.js';
+import { UpdateMeasurementUnitDto } from '../dto/update-units.measurement.dto.js';
 
 @Controller('unidades-medida')
-export class UnitsMeasurementController {
-  constructor(private readonly unitsMeasurementService: UnitsMeasurementService) {}
+export class MeasurementUnitController {
+  constructor(private readonly measurementUnitService: MeasurementUnitService) {}
 
   @Post()
-  create(@Body() createUnitsMeasurementDto: CreateUnitsMeasurementDto) {
-    return this.unitsMeasurementService.create(createUnitsMeasurementDto);
+  create(@Body() createUnitsMeasurementDto: CreateMeasurementUnitDto) {
+    return this.measurementUnitService.create(createUnitsMeasurementDto);
   }
 
   @Get()
   findAll() {
-    return this.unitsMeasurementService.findAll();
+    return this.measurementUnitService.findAll();
   }
 
   @Get(':id')
   findOne(@Param('id') id: string) {
-    return this.unitsMeasurementService.findOne(+id);
+    return this.measurementUnitService.findOne(+id);
   }
 
   @Put(':id')
-  update(@Param('id') id: string, @Body() updateUnitsMeasurementDto: UpdateUnitsMeasurementDto) {
-    return this.unitsMeasurementService.update(+id, updateUnitsMeasurementDto);
+  update(@Param('id') id: string, @Body() updateUnitsMeasurementDto: UpdateMeasurementUnitDto) {
+    return this.measurementUnitService.update(+id, updateUnitsMeasurementDto);
   }
 
   @Delete(':id')
   remove(@Param('id') id: string) {
-    return this.unitsMeasurementService.remove(+id);
+    return this.measurementUnitService.remove(+id);
   }
 }

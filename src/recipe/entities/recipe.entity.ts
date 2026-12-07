@@ -1,7 +1,7 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, OneToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { Product } from '../../products/entities/product.entity.js';
-import { DetailsRecipe } from './details.recipe.entity.js';
+import { RecipeDetail } from './details.recipe.entity.js';
 
 @Entity({ name: 'recipes' })
 export class Recipe {
@@ -26,6 +26,9 @@ export class Recipe {
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 1, name: 'base_yield' })
   baseYield: number;
 
+  @Column({ type: 'integer',default: 1,  name: 'base_batch' })
+  baseBatch: number;
+
   @CreateDateColumn({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP', name: 'created_at' })
   createdAt: Date;
 
@@ -36,6 +39,6 @@ export class Recipe {
   @JoinColumn({ name: 'product_id' })
   product: Relation<Product> | null;
 
-  @OneToMany(() => DetailsRecipe, (detail) => detail.recipe)
-  detailsRecipe: DetailsRecipe[];
+  @OneToMany(() => RecipeDetail, (detail) => detail.recipe)
+  detailsRecipe: RecipeDetail[];
 }

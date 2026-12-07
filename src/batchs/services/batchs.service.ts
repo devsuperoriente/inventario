@@ -1,19 +1,22 @@
 import { BadRequestException, ConflictException, HttpException, Injectable, InternalServerErrorException, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { CreateBatchDto } from '../dto/create-batch.dto.js';
 import { UpdateBatchDto } from '../dto/update-batch.dto.js';
 import { Batch } from '../entities/batch.entity.js';
 import { Product } from '../../products/entities/product.entity.js';
 import { Provider } from '../../providers/entities/provider.entity.js';
 import { InventoryMovement } from '../../inventory.movement/entities/inventory.movement.entity.js';
-import { TypeMovement } from '../../inventory.movement/entities/type.movement.entity.js';
+import { MovementType } from '../../inventory.movement/entities/type.movement.entity.js';
+import { CompraAppDto, SiesaPurchaseMapper } from '../../siesa/mappers/siesa-purchase.mapper.js';
+import { SiesaService } from '../../siesa/services/siesa.service.js';
 
 @Injectable()
 export class BatchsService {
   private readonly logger = new Logger(BatchsService.name);
 
   constructor(
+    private readonly siesaService: SiesaService,
     @InjectRepository(Batch)
     private readonly batchsRepository: Repository<Batch>,
   ) {}
@@ -107,103 +110,195 @@ export class BatchsService {
     return batch;
   }
 
-  async create(createBatchDto: CreateBatchDto, userId: number): Promise<Batch> {
-    const { providerId, productId, quantityInitial, quantityAvailable, priceUnitInGrOrMl, priceUnitInKgOrL: _priceUnitInKgOrL, ...fields } = createBatchDto;
+  async create(createBatchDto: CreateBatchDto, userId: number): Promise<Batch[]> {
+    return this.createInternal(createBatchDto, userId, true);
+  }
 
-    // 1. Validar cantidades
-    this.validateInitialQuantities(quantityInitial, quantityAvailable);
+  async createWithoutSiesa(createBatchDto: CreateBatchDto, userId: number): Promise<Batch[]> {
+    return this.createInternal(createBatchDto, userId, false);
+  }
+
+  private async createInternal(createBatchDto: CreateBatchDto, userId: number, sendToSiesa: boolean): Promise<Batch[]> {
+    if (!createBatchDto.products?.length) {
+      throw new BadRequestException('Envía al menos un producto en el arreglo products');
+    }
+
+    const products = createBatchDto.products;
+    const entryDate = createBatchDto.entryDate ?? new Date();
+
+    for (const product of products) {
+      this.validateInitialQuantities(product.quantityInitial, product.quantityAvailable);
+    }
 
     try {
       return await this.batchsRepository.manager.transaction(async (manager) => {
-        const repository = manager.getRepository(Batch);
+
+        const generatedCode = await this.generateNextBatchCode(manager);
+        const batchCode = createBatchDto.code?.trim() || generatedCode;
+
+        const batchRepository = manager.getRepository(Batch);
         const inventoryMovementsRepository = manager.getRepository(InventoryMovement);
-        const typeMovementsRepository = manager.getRepository(TypeMovement);
+        const typeMovementsRepository = manager.getRepository(MovementType);
         const productRepository = manager.getRepository(Product);
+        const providerRepository = manager.getRepository(Provider);
 
-        // 2. Buscar producto
-        const product = await productRepository.findOne({
-          where: { id: productId },
-          select: {
-            id: true,
-            quantityInGrams: true,
-            priceUnit: true,
-          },
+        const provider = await providerRepository.findOne({
+          where: { id: createBatchDto.providerId },
+          select: { id: true, nit: true },
         });
-
-        if (!product) {
-          throw new NotFoundException(`Product with ID ${productId} not found`);
+        if (!provider) {
+          throw new NotFoundException(`Proveedor con ID ${createBatchDto.providerId} no encontrado`);
         }
 
-        // 3. Calcular cantidades en gramos
-        const quantityInGrams = quantityInitial * product.quantityInGrams;
-        const priceUnit = priceUnitInGrOrMl ?? 0;
-
-        // 4. Calcular promedio de temperaturas
-        const averageTemperature = this.calculateAverageTemperature([fields.temperature1, fields.temperature2, fields.temperature3]);
-
-        // 5. Guardar el precio actual como anterior antes de aplicar el nuevo
-        if (priceUnitInGrOrMl !== undefined) {
-          await productRepository.save({
-            id: product.id,
-            priceAfter: product.priceUnit,
-            priceUnit: priceUnitInGrOrMl,
-          });
-        }
-
-        // 6. Crear lote
-        const batch = repository.create({
-          ...fields,
-          averageTemperature,
-          user: { id: userId },
-          quantityInitial: quantityInGrams,
-          quantityAvailable: quantityInGrams,
-          priceUnit: priceUnit,
-          entryDate: fields.entryDate ?? new Date(),
-          provider: { id: providerId },
-          product: { id: productId },
-        });
-
-        const savedBatch = await repository.save(batch);
-
-        // 7. Buscar tipo de movimiento
         const entryType = await typeMovementsRepository.findOne({
-          where: {
-            name: 'ENTRADA',
-            isActive: true,
-          },
+          where: { name: 'ENTRADA', isActive: true },
         });
-
         if (!entryType) {
           throw new UnprocessableEntityException('No está configurado un tipo de movimiento activo llamado ENTRADA');
         }
 
-        // 8. Crear movimiento inicial
-        const inventoryMovement = inventoryMovementsRepository.create({
-          quantity: quantityInGrams,
-          balancePrevius: 0,
-          balanceCurrent: quantityInGrams,
-          date: savedBatch.entryDate,
-          observation: `Entrada inicial del lote ${savedBatch.code}`,
-          batch: { id: savedBatch.id },
-          typeMovement: { id: entryType.id },
-        });
+        const savedBatches: Batch[] = [];
+        const siesaItems: CompraAppDto['items'] = [];
 
-        await inventoryMovementsRepository.save(inventoryMovement);
+        for (const item of products) {
+          const product = await productRepository.findOne({
+            where: { id: item.productId },
+            relations: { unitsMeasurement: true },
+            select: {
+              id: true,
+              code: true,
+              abbreviationUnitSiesa: true,
+              quantityInGrams: true,
+              priceUnit: true,
+              unitsMeasurement: { id: true, abbreviation: true },
+            },
+          });
+          if (!product) {
+            throw new NotFoundException(`Product with ID ${item.productId} not found`);
+          }
+          if (sendToSiesa && !product.code) {
+            throw new UnprocessableEntityException(`El producto ${item.productId} no tiene código para enviarlo a Siesa`);
+          }
 
-        // 9. Retornar lote
-        return savedBatch;
+          const quantityInGrams = item.quantityInitial * product.quantityInGrams;
+          const priceUnit = item.priceUnitInGrOrMlWithTax ?? 0;
+          const averageTemperature = this.calculateAverageTemperature([item.temperature1, item.temperature2, item.temperature3]);
+
+          if (item.priceUnitInGrOrMlWithTax !== undefined && item.priceUnitInGrOrMlWithTax !== null) {
+            const previousPrice = Number(product.priceUnit ?? 0);
+            const averagePrice = previousPrice > 0 ? (previousPrice + priceUnit) / 2 : priceUnit;
+
+            await productRepository.save({
+              id: product.id,
+              priceAfter: previousPrice,
+              priceUnit,
+              averagePrice,
+            });
+          }
+          const invoiceCode = item.invoiceCode.trim();
+
+          const batch = batchRepository.create({
+            code: batchCode,
+            invoiceCode: invoiceCode,
+            quantityInitial: quantityInGrams,
+            quantityAvailable: quantityInGrams,
+            entryDate,
+            expirationDate: item.expirationDate,
+            conservationMethod: item.conservationMethod,
+            temperature1: item.temperature1,
+            temperature2: item.temperature2,
+            temperature3: item.temperature3,
+            averageTemperature,
+            organolepticCharacteristics: item.organolepticCharacteristics,
+            qualityCertificate: item.qualityCertificate,
+            packagingCharacteristics: item.packagingCharacteristics,
+            transportCharacteristics: item.transportCharacteristics,
+            qualityStatus: item.qualityStatus,
+            priceUnit,
+            observation: item.observation,
+            imageUrl: item.imageUrl,
+            user: { id: userId },
+            provider: { id: createBatchDto.providerId },
+            product: { id: item.productId },
+          });
+          const savedBatch = await batchRepository.save(batch);
+          savedBatches.push(savedBatch);
+
+          if (sendToSiesa) {
+            const productUnit = product.abbreviationUnitSiesa?.toLowerCase().trim();
+            let unidadMedidaSiesa = 'UND ';
+            let cantidadSiesa = quantityInGrams;
+            if (productUnit === 'kg') {
+              unidadMedidaSiesa = 'KG  ';
+              cantidadSiesa = quantityInGrams / 1000;
+            } else if (productUnit === 'ml') {
+              unidadMedidaSiesa = 'ML  ';
+            } else {
+              cantidadSiesa = quantityInGrams / 1000;
+            }
+
+            siesaItems.push({
+              referencia: product.code,
+              unidad: unidadMedidaSiesa,
+              cantidad: cantidadSiesa,
+              valorBruto: item.priceTotal ?? 0,
+            });
+          }
+
+          await inventoryMovementsRepository.save(
+            inventoryMovementsRepository.create({
+              quantity: quantityInGrams,
+              balancePrevius: 0,
+              balanceCurrent: quantityInGrams,
+              date: entryDate,
+              observation: `Entrada inicial del lote ${batchCode}`,
+              batch: { id: savedBatch.id },
+              typeMovement: { id: entryType.id },
+            }),
+          );
+        }
+
+        if (sendToSiesa) {
+          await this.importarCompraASiesa(entryDate, provider.nit, batchCode, siesaItems);
+        }
+
+        return savedBatches;
       });
     } catch (error) {
+      console.error('Error detallado al crear el lote:', error);
       if (error instanceof HttpException) {
         throw error;
       }
 
-      throw new InternalServerErrorException('Error al crear el lote');
+      const mensajeReal = error instanceof Error ? error.message : 'Error desconocido al crear el lote';
+      throw new InternalServerErrorException(`Error al crear el lote: ${mensajeReal}`);
     }
   }
 
+  private async importarCompraASiesa(fecha: Date, nitProveedor: string, lote: string, items: CompraAppDto['items']) {
+    const datosCompra: CompraAppDto = { fecha, nitProveedor, lote, items };
+    const payloadSiesa = SiesaPurchaseMapper.toSiesaPayload(datosCompra);
+
+    console.log(payloadSiesa);
+    return this.siesaService.ejecutarImportacionEstandar({
+      idDocumento: '142947',
+      nombreDocumento: 'API_v1_Compras_Comercial_EntradaDirecta',
+      datos: payloadSiesa,
+    });
+  }
+
+  private async generateNextBatchCode(manager: EntityManager): Promise<string> {
+    await manager.query(`CREATE SEQUENCE IF NOT EXISTS batch_code_seq START 1`);
+
+    const [{ nextval }] = await manager.query<{ nextval: string }[]>(
+      `SELECT nextval('batch_code_seq')`,
+    );
+
+    const nextNumber = Number(nextval);
+    return `L-${String(nextNumber).padStart(4, '0')}`;
+  }
   async update(id: number, updateBatchDto: UpdateBatchDto) {
-    try {
+    /*try {
       const batch = await this.findOne(id);
       const { productId, providerId, quantityAvailable, ...detailData } = updateBatchDto;
 
@@ -228,7 +323,7 @@ export class BatchsService {
         throw new UnprocessableEntityException(error.message);
       }
       throw new UnprocessableEntityException('Error al actualizar el lote');
-    }
+    }*/
   }
 
   async remove(id: number) {

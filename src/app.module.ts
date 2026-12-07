@@ -16,6 +16,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { RolesModule } from './roles/roles.module.js';
 import { SiesaModule } from './siesa/siesa.module.js';
 import { SiesaImportModule } from './siesa.import/siesa.import.module.js';
+import { FinishedBatchModule } from './finished.batch/finished.batch.module.js';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { SiesaImportModule } from './siesa.import/siesa.import.module.js';
     RolesModule,
     SiesaModule,
     SiesaImportModule,
+    FinishedBatchModule,
   ],
 })
 export class AppModule {}

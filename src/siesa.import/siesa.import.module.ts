@@ -7,11 +7,11 @@ import { Product } from '../products/entities/product.entity.js';
 
 import { SiesaImportController } from './controllers/siesa.import.controller.js';
 import { SiesaImportService } from './services/siesa.import.service.js';
-import { UnitsMeasurement } from '../products/entities/units.measurement.entity.js';
+import { MeasurementUnit } from '../products/entities/units.measurement.entity.js';
 import { Provider } from '../providers/entities/provider.entity.js';
 
 @Module({
-  imports: [SiesaModule, ProductsModule, TypeOrmModule.forFeature([Product, UnitsMeasurement, Provider])],
+  imports: [SiesaModule, ProductsModule, TypeOrmModule.forFeature([Product, MeasurementUnit, Provider])],
   controllers: [SiesaImportController],
   providers: [SiesaImportService],
   exports: [SiesaImportService],

@@ -5,9 +5,10 @@ import { Product } from '../../products/entities/product.entity.js';
 import { RawMaterialConsumption } from '../../raw.material.consumption/entities/raw.material.consumption.entity.js';
 import { InventoryMovement } from '../../inventory.movement/entities/inventory.movement.entity.js';
 import { User } from '../../users/entities/user.entity.js';
+import { FinishedBatch } from '../../finished.batch/entities/finished.batch.entity.js';
 
-@Entity({ name: 'order_production' })
-export class OrderProduction {
+@Entity({ name: 'production_orders' })
+export class ProductionOrder {
   @PrimaryGeneratedColumn()
   id: number;
 
@@ -49,6 +50,9 @@ export class OrderProduction {
 
   @OneToMany(() => InventoryMovement, (invetoryMovement) => invetoryMovement.ordersProduction)
   inventoryMovements: InventoryMovement[];
+
+  @OneToMany(() => FinishedBatch, (finishedBatch) => finishedBatch.productionOrder)
+  finishedBatches: Relation<FinishedBatch>[];
 }
 
 /*

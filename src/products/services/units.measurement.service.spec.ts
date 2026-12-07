@@ -1,11 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { UnitsMeasurementService } from './units.measurement.service.js';
-import { UnitsMeasurement } from '../entities/units.measurement.entity.js';
+import { MeasurementUnitService } from './units.measurement.service.js';
+import { MeasurementUnit } from '../entities/units.measurement.entity.js';
 
 describe('UnitsMeasurementService', () => {
-  let service: UnitsMeasurementService;
+  let service: MeasurementUnitService;
   let repository: {
     find: ReturnType<typeof vi.fn>;
     findOne: ReturnType<typeof vi.fn>;
@@ -24,10 +24,10 @@ describe('UnitsMeasurementService', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [UnitsMeasurementService, { provide: getRepositoryToken(UnitsMeasurement), useValue: repository }],
+      providers: [MeasurementUnitService, { provide: getRepositoryToken(MeasurementUnit), useValue: repository }],
     }).compile();
 
-    service = module.get<UnitsMeasurementService>(UnitsMeasurementService);
+    service = module.get<MeasurementUnitService>(MeasurementUnitService);
   });
 
   it('should be defined', () => {
@@ -69,7 +69,7 @@ describe('UnitsMeasurementService', () => {
       name: 'Kilogramo',
       abbreviation: 'kg',
       description: 'Masa',
-    } as UnitsMeasurement;
+    } as MeasurementUnit;
     const updatedUnit = {
       id: 1,
       name: 'Gramo',
@@ -91,7 +91,7 @@ describe('UnitsMeasurementService', () => {
       name: 'Kilogramo',
       abbreviation: 'kg',
       description: 'Masa',
-    } as UnitsMeasurement;
+    } as MeasurementUnit;
     repository.findOne.mockResolvedValue(unit);
 
     await expect(service.remove(1)).resolves.toBeUndefined();

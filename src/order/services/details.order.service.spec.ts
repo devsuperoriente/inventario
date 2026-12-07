@@ -1,11 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DetailsOrderService } from './details.order.service.js';
-import { DetailsOrder } from '../entities/details.order.entity.js';
+import { OrderDetailService } from './details.order.service.js';
+import { OrderDetail } from '../entities/details.order.entity.js';
 
 describe('DetailsOrderService', () => {
-  let service: DetailsOrderService;
+  let service: OrderDetailService;
   let repository: {
     find: ReturnType<typeof vi.fn>;
     findOne: ReturnType<typeof vi.fn>;
@@ -24,10 +24,10 @@ describe('DetailsOrderService', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [DetailsOrderService, { provide: getRepositoryToken(DetailsOrder), useValue: repository }],
+      providers: [OrderDetailService, { provide: getRepositoryToken(OrderDetail), useValue: repository }],
     }).compile();
 
-    service = module.get<DetailsOrderService>(DetailsOrderService);
+    service = module.get<OrderDetailService>(OrderDetailService);
   });
 
   it('should be defined', () => {
@@ -60,7 +60,7 @@ describe('DetailsOrderService', () => {
   });
 
   it('updates order details', async () => {
-    const details = { id: 1, amount: 2, price: 10, subtotal: 20 } as DetailsOrder;
+    const details = { id: 1, amount: 2, price: 10, subtotal: 20 } as OrderDetail;
     const updatedDetails = { id: 1, amount: 3, price: 10, subtotal: 30 };
     repository.findOne.mockResolvedValue(details);
     repository.merge.mockReturnValue(updatedDetails);
@@ -72,7 +72,7 @@ describe('DetailsOrderService', () => {
   });
 
   it('removes existing order details', async () => {
-    const details = { id: 1, amount: 2, price: 10, subtotal: 20 } as DetailsOrder;
+    const details = { id: 1, amount: 2, price: 10, subtotal: 20 } as OrderDetail;
     repository.findOne.mockResolvedValue(details);
 
     await expect(service.remove(1)).resolves.toBeUndefined();

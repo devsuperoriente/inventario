@@ -4,7 +4,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { InventoryMovementService } from './inventory.movement.service.js';
 import { InventoryMovement } from '../entities/inventory.movement.entity.js';
 import { Batch } from '../../batchs/entities/batch.entity.js';
-import { TypeMovement } from '../entities/type.movement.entity.js';
+import { MovementType } from '../entities/type.movement.entity.js';
 
 describe('InventoryMovementService', () => {
   let service: InventoryMovementService;
@@ -17,7 +17,7 @@ describe('InventoryMovementService', () => {
     remove: ReturnType<typeof vi.fn>;
   };
 
-  const configureCreateTransaction = ({ batch, typeMovement }: { batch: Batch | null; typeMovement: TypeMovement | null }) => {
+  const configureCreateTransaction = ({ batch, typeMovement }: { batch: Batch | null; typeMovement: MovementType | null }) => {
     const batchRepository = {
       findOne: vi.fn().mockResolvedValue(batch),
       save: vi.fn(async (value) => value),
@@ -30,7 +30,7 @@ describe('InventoryMovementService', () => {
       findOne: vi.fn().mockResolvedValue(typeMovement),
     };
     const manager = {
-      getRepository: (entity: typeof InventoryMovement | typeof Batch | typeof TypeMovement) => {
+      getRepository: (entity: typeof InventoryMovement | typeof Batch | typeof MovementType) => {
         if (entity === InventoryMovement) return movementRepository;
         if (entity === Batch) return batchRepository;
         return typeMovementRepository;
@@ -68,7 +68,7 @@ describe('InventoryMovementService', () => {
 
     await expect(service.findAll()).resolves.toBe(movements);
     expect(repository.find).toHaveBeenCalledWith({
-      relations: { batch: true, ordersProduction: true, typeMovement: true },
+      relations: { batch: true, product: true, ordersProduction: true, typeMovement: true },
     });
   });
 
@@ -86,7 +86,7 @@ describe('InventoryMovementService', () => {
     };
     const { movementRepository } = configureCreateTransaction({
       batch,
-      typeMovement: { id: 4, name: 'ENTRADA', isActive: true } as TypeMovement,
+      typeMovement: { id: 4, name: 'ENTRADA', isActive: true } as MovementType,
     });
     repository.findOne.mockResolvedValue(movement);
 
@@ -117,7 +117,7 @@ describe('InventoryMovementService', () => {
     const movement = { id: 2, quantity: 10, date, observation: 'Entrada inicial de lote' };
     const { movementRepository } = configureCreateTransaction({
       batch: { id: 2, quantityAvailable: '10.00' } as Batch,
-      typeMovement: { id: 1, name: 'ENTRADA', isActive: true } as TypeMovement,
+      typeMovement: { id: 1, name: 'ENTRADA', isActive: true } as MovementType,
     });
     repository.findOne.mockResolvedValue(movement);
 
@@ -145,7 +145,7 @@ describe('InventoryMovementService', () => {
     const batch = { id: 2, code: 'L-000002', quantityAvailable: '10.25' } as Batch;
     const { batchRepository, movementRepository } = configureCreateTransaction({
       batch,
-      typeMovement: { id: 4, name: movementName, isActive: true } as TypeMovement,
+      typeMovement: { id: 4, name: movementName, isActive: true } as MovementType,
     });
     const movement = { id: 11, quantity: 3.25, balancePrevius: '10.25', balanceCurrent: '7' };
     repository.findOne.mockResolvedValue(movement);
@@ -176,7 +176,7 @@ describe('InventoryMovementService', () => {
   it('rejects a SALIDA or MERMA that exceeds the batch balance without saving', async () => {
     const { batchRepository, movementRepository } = configureCreateTransaction({
       batch: { id: 2, code: 'L-000002', quantityAvailable: '2' } as Batch,
-      typeMovement: { id: 4, name: 'MERMA', isActive: true } as TypeMovement,
+      typeMovement: { id: 4, name: 'MERMA', isActive: true } as MovementType,
     });
 
     await expect(
@@ -201,7 +201,7 @@ describe('InventoryMovementService', () => {
     await expect(service.findOne(2)).rejects.toThrow(NotFoundException);
     expect(repository.findOne).toHaveBeenNthCalledWith(1, {
       where: { id: 1 },
-      relations: { batch: true, ordersProduction: true, typeMovement: true },
+      relations: { batch: true, product: true, ordersProduction: true, typeMovement: true },
     });
   });
 

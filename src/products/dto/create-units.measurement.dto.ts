@@ -1,6 +1,6 @@
 import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
-export class CreateUnitsMeasurementDto {
+export class CreateMeasurementUnitDto {
   @IsString()
   @IsNotEmpty()
   name: string;

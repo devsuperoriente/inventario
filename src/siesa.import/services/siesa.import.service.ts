@@ -8,8 +8,8 @@ import { Product } from '../../products/entities/product.entity.js';
 
 import { SiesaProductMapper } from '../mappers/siesa-product.mapper.js';
 import { ImportProductsDto } from '../dto/create-product.siesa.import.dto.js';
-import { UnitsMeasurement } from '../../products/entities/units.measurement.entity.js';
-import { ImportThirdPartyDto } from '../dto/create-provider.siesa.import.dto.js';
+import { MeasurementUnit } from '../../products/entities/units.measurement.entity.js';
+import { ImportProviderDto } from '../dto/create-provider.siesa.import.dto.js';
 import { Provider } from '../../providers/entities/provider.entity.js';
 
 @Injectable()
@@ -20,8 +20,8 @@ export class SiesaImportService {
     @InjectRepository(Product)
     private readonly productsRepository: Repository<Product>,
 
-    @InjectRepository(UnitsMeasurement)
-    private readonly unitsMeasurementRepository: Repository<UnitsMeasurement>,
+    @InjectRepository(MeasurementUnit)
+    private readonly unitsMeasurementRepository: Repository<MeasurementUnit>,
 
     @InjectRepository(Provider)
     private readonly providersRepository: Repository<Provider>,
@@ -61,7 +61,7 @@ export class SiesaImportService {
     };
   }
 
-  async importarProductos(dto: ImportProductsDto) {
+  async importarMateriasPrimas(dto: ImportProductsDto) {
     const uniqueItems = [...new Map(dto.items.map((item) => [item.reference, item])).values()];
 
     const externalIds = uniqueItems.map((item) => item.reference);
@@ -109,13 +109,55 @@ export class SiesaImportService {
       if (!unitId) {
         throw new BadRequestException(`No se encontró la unidad "${targetUnit}" para el producto "${item.name}"`);
       }
-
       return this.productsRepository.create({
         code: item.reference,
         name: item.name,
+        abbreviationUnitSiesa: originalUnit,
         unitsMeasurement: { id: unitId },
         category: { id: 1 },
         stockMin: 10000,
+      });
+    });
+
+    await this.productsRepository.save(entities);
+
+    return {
+      message: 'Importación completada.',
+      imported: entities.length,
+      skipped: uniqueItems.length - entities.length,
+    };
+  }
+
+  async importarProductosTerminados(dto: ImportProductsDto) {
+    const uniqueItems = [...new Map(dto.items.map((item) => [item.reference, item])).values()];
+
+    const externalIds = uniqueItems.map((item) => item.reference);
+
+    const existingProducts = await this.productsRepository.find({
+      where: {
+        code: In(externalIds),
+      },
+    });
+
+    const existingIds = new Set(existingProducts.map((product) => product.code));
+
+    const newProducts = uniqueItems.filter((item) => !existingIds.has(item.reference));
+
+    if (newProducts.length === 0) {
+      return {
+        message: 'Todos los productos seleccionados ya existen.',
+        imported: 0,
+        skipped: uniqueItems.length,
+      };
+    }
+
+    const entities = newProducts.map((item) => {
+      return this.productsRepository.create({
+        code: item.reference,
+        name: item.name,
+        unitsMeasurement: { id: 1 },
+        category: { id: 3 },
+        stockMin: 10,
       });
     });
 
@@ -146,7 +188,7 @@ export class SiesaImportService {
     throw new BadGatewayException('La respuesta de Siesa no contiene una lista de registros válida.');
   }
 
-  async importarTeceros(dto: ImportThirdPartyDto) {
+  async importarProveedores(dto: ImportProviderDto) {
     const uniqueItems = [...new Map(dto.items.map((item) => [item.nit, item])).values()];
 
     const externalIds = uniqueItems.map((item) => item.nit);

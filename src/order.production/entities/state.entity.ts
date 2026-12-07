@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-import { OrderProduction } from './order.production.entity.js';
+import { ProductionOrder } from './order.production.entity.js';
 
 @Entity({ name: 'states' })
 export class State {
@@ -18,6 +18,6 @@ export class State {
   @UpdateDateColumn({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP', name: 'updated_at' })
   updatedAt: Date;
 
-  @OneToMany(() => OrderProduction, (orderProduction) => orderProduction.state)
-  ordersProduction: OrderProduction[];
+  @OneToMany(() => ProductionOrder, (orderProduction) => orderProduction.state)
+  ordersProduction: ProductionOrder[];
 }

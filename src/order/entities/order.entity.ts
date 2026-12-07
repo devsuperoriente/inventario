@@ -1,7 +1,7 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { Client } from '../../client/entities/client.entity.js';
-import { DetailsOrder } from './details.order.entity.js';
+import { OrderDetail } from './details.order.entity.js';
 
 @Entity({ name: 'orders' })
 export class Order {
@@ -24,6 +24,6 @@ export class Order {
   @JoinColumn({ name: 'client_id' })
   client: Relation<Client>;
 
-  @OneToMany(() => DetailsOrder, (detail) => detail.order)
-  detailsOrder: DetailsOrder[];
+  @OneToMany(() => OrderDetail, (detail) => detail.order)
+  detailsOrder: OrderDetail[];
 }

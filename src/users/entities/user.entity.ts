@@ -2,7 +2,7 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, One
 import type { Relation } from 'typeorm';
 import { Profile } from './profile.entity.js';
 import { Exclude } from 'class-transformer';
-import { OrderProduction } from '../../order.production/entities/order.production.entity.js';
+import { ProductionOrder } from '../../order.production/entities/order.production.entity.js';
 import { Role } from '../../roles/entities/role.entity.js';
 import { Batch } from '../../batchs/entities/batch.entity.js';
 
@@ -35,8 +35,8 @@ export class User {
   @JoinColumn({ name: 'role_id' })
   role: Relation<Role>;
 
-  @OneToMany(() => OrderProduction, (ordersProduction) => ordersProduction.user)
-  ordersProduction: OrderProduction[];
+  @OneToMany(() => ProductionOrder, (ordersProduction) => ordersProduction.user)
+  ordersProduction: ProductionOrder[];
 
   @OneToMany(() => Batch, (batch) => batch.user)
   batchs: Batch[];

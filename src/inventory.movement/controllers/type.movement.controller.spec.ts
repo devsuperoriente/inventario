@@ -1,17 +1,17 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { TypeMovementController } from './type.movement.controller.js';
-import { TypeMovementService } from '../services/type.movement.service.js';
+import { MovementTypeController } from './type.movement.controller.js';
+import { MovementTypeService } from '../services/type.movement.service.js';
 
 describe('TypeMovementController', () => {
-  let controller: TypeMovementController;
+  let controller: MovementTypeController;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      controllers: [TypeMovementController],
-      providers: [{ provide: TypeMovementService, useValue: {} }],
+      controllers: [MovementTypeController],
+      providers: [{ provide: MovementTypeService, useValue: {} }],
     }).compile();
 
-    controller = module.get<TypeMovementController>(TypeMovementController);
+    controller = module.get<MovementTypeController>(MovementTypeController);
   });
 
   it('should be defined', () => {

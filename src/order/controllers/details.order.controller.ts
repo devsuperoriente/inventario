@@ -1,42 +1,44 @@
 import { Controller, Get, Post, Body, Param, Delete, UseGuards, Put } from '@nestjs/common';
-import { DetailsOrderService } from '../services/details.order.service.js';
-import { CreateDetailsOrderDto } from '../dto/create-details.order.dto.js';
-import { UpdateDetailsOrderDto } from '../dto/update-details.order.dto.js';
+import { OrderDetailService as OrderDetailService } from '../services/details.order.service.js';
+import { CreateOrderDetailDto } from '../dto/create-details.order.dto.js';
+import { UpdateOrderDetailDto } from '../dto/update-details.order.dto.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { RequirePermissions } from '../../roles/decorators/require-permissions.decorator.js';
 import { RolesGuard } from '../../roles/guards/roles.guard.js';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
 @Controller('detalle-pedidos')
+@ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-export class DetailsOrderController {
-  constructor(private readonly detailsOrderService: DetailsOrderService) {}
+export class OrderDetailController {
+  constructor(private readonly detailsOrderService: OrderDetailService) {}
 
-  @RequirePermissions('details_orders:create')
   @Post()
-  create(@Body() createDetailsOrderDto: CreateDetailsOrderDto) {
+  @RequirePermissions('detalle-pedidos:create')
+  create(@Body() createDetailsOrderDto: CreateOrderDetailDto) {
     return this.detailsOrderService.create(createDetailsOrderDto);
   }
 
-  @RequirePermissions('details_orders:read')
   @Get()
+  @RequirePermissions('detalle-pedidos:read')
   findAll() {
     return this.detailsOrderService.findAll();
   }
 
-  @RequirePermissions('details_orders:read')
   @Get(':id')
+  @RequirePermissions('detalle-pedidos:read')
   findOne(@Param('id') id: string) {
     return this.detailsOrderService.findOne(+id);
   }
 
-  @RequirePermissions('details_orders:update')
   @Put(':id')
-  update(@Param('id') id: string, @Body() updateDetailsOrderDto: UpdateDetailsOrderDto) {
+  @RequirePermissions('detalle-pedidos:update')
+  update(@Param('id') id: string, @Body() updateDetailsOrderDto: UpdateOrderDetailDto) {
     return this.detailsOrderService.update(+id, updateDetailsOrderDto);
   }
 
-  @RequirePermissions('details_orders:delete')
   @Delete(':id')
+  @RequirePermissions('detalle-pedidos:delete')
   remove(@Param('id') id: string) {
     return this.detailsOrderService.remove(+id);
   }

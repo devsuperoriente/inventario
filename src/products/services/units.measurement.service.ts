@@ -1,32 +1,32 @@
 import { BadRequestException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CreateUnitsMeasurementDto } from '../dto/create-units.measurement.dto.js';
-import { UpdateUnitsMeasurementDto } from '../dto/update-units.measurement.dto.js';
-import { UnitsMeasurement } from '../entities/units.measurement.entity.js';
+import { CreateMeasurementUnitDto } from '../dto/create-units.measurement.dto.js';
+import { UpdateMeasurementUnitDto } from '../dto/update-units.measurement.dto.js';
+import { MeasurementUnit } from '../entities/units.measurement.entity.js';
 
 @Injectable()
-export class UnitsMeasurementService {
+export class MeasurementUnitService {
   constructor(
-    @InjectRepository(UnitsMeasurement)
-    private readonly unitsMeasurementRepository: Repository<UnitsMeasurement>,
+    @InjectRepository(MeasurementUnit)
+    private readonly measurementUnitRepository: Repository<MeasurementUnit>,
   ) {}
 
   findAll() {
-    return this.unitsMeasurementRepository.find();
+    return this.measurementUnitRepository.find();
   }
 
   async findOne(id: number) {
-    const unitsMeasurement = await this.unitsMeasurementRepository.findOne({ where: { id } });
+    const unitsMeasurement = await this.measurementUnitRepository.findOne({ where: { id } });
     if (!unitsMeasurement) {
       throw new NotFoundException(`Units measurement with ID ${id} not found`);
     }
     return unitsMeasurement;
   }
 
-  async create(createUnitsMeasurementDto: CreateUnitsMeasurementDto) {
+  async create(createUnitsMeasurementDto: CreateMeasurementUnitDto) {
     try {
-      return await this.unitsMeasurementRepository.save(createUnitsMeasurementDto);
+      return await this.measurementUnitRepository.save(createUnitsMeasurementDto);
     } catch (error) {
       if (error instanceof Error) {
         throw new BadRequestException(error.message);
@@ -35,11 +35,11 @@ export class UnitsMeasurementService {
     }
   }
 
-  async update(id: number, updateUnitsMeasurementDto: UpdateUnitsMeasurementDto) {
+  async update(id: number, updateUnitsMeasurementDto: UpdateMeasurementUnitDto) {
     try {
       const unitsMeasurement = await this.findOne(id);
-      const updatedUnitsMeasurement = this.unitsMeasurementRepository.merge(unitsMeasurement, updateUnitsMeasurementDto);
-      return await this.unitsMeasurementRepository.save(updatedUnitsMeasurement);
+      const updatedUnitsMeasurement = this.measurementUnitRepository.merge(unitsMeasurement, updateUnitsMeasurementDto);
+      return await this.measurementUnitRepository.save(updatedUnitsMeasurement);
     } catch (error) {
       if (error instanceof NotFoundException) {
         throw error;
@@ -54,7 +54,7 @@ export class UnitsMeasurementService {
   async remove(id: number) {
     const unitsMeasurement = await this.findOne(id);
     try {
-      await this.unitsMeasurementRepository.remove(unitsMeasurement);
+      await this.measurementUnitRepository.remove(unitsMeasurement);
       return {
         success: true,
         message: 'Unidad de medida eliminada correctamente',

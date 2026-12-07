@@ -1,58 +1,67 @@
 import { Controller, Get, Post, Body, Param, Delete, Put, UseGuards, Request, ParseIntPipe } from '@nestjs/common';
-import { OrderProductionService } from '../services/order.production.service.js';
-import { CreateOrderProductionDto } from '../dto/create-order.production.dto.js';
-import { UpdateOrderProductionDto } from '../dto/update-order.production.dto.js';
+import { ProductionOrderService } from '../services/order.production.service.js';
+import { CreateProductionOrderDto } from '../dto/create-order.production.dto.js';
+import { UpdateProductionOrderDto } from '../dto/update-order.production.dto.js';
+import { FinalizeProductionOrderDto } from '../dto/finalize-production-order.dto.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { Payload } from '../../auth/models/payload.js';
 import { RequirePermissions } from '../../roles/decorators/require-permissions.decorator.js';
 import { RolesGuard } from '../../roles/guards/roles.guard.js';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('ordenes-produccion')
-export class OrderProductionController {
-  constructor(private readonly orderProductionService: OrderProductionService) {}
+@UseGuards(JwtAuthGuard, RolesGuard)
+@ApiBearerAuth()
+export class ProductionOrderController {
+  constructor(private readonly productionOrderService: ProductionOrderService) {}
 
   @Post()
-  @RequirePermissions('production-orders:create')
-  create(@Body() createOrderProductionDto: CreateOrderProductionDto, @Request() req: any) {
+  @RequirePermissions('ordenes-produccion:create')
+  create(@Body() createOrderProductionDto: CreateProductionOrderDto, @Request() req: any) {
     const payload = req.user as Payload;
     const userId = payload.sub;
-    return this.orderProductionService.create(createOrderProductionDto, userId);
+    return this.productionOrderService.create(createOrderProductionDto, userId);
   }
 
   @Get()
-  @RequirePermissions('production-orders:read')
+  @RequirePermissions('ordenes-produccion:read')
   findAll() {
-    return this.orderProductionService.findAll();
+    return this.productionOrderService.findAll();
   }
 
   @Get(':id/insumos-requeridos')
-  @RequirePermissions('production-orders:read')
+  @RequirePermissions('ordenes-produccion:read')
   findRequiredMaterials(@Param('id', ParseIntPipe) id: number) {
-    return this.orderProductionService.findRequiredMaterials(id);
+    return this.productionOrderService.findRequiredMaterials(id);
   }
 
   @Post(':id/consumos-materia-prima')
-  @RequirePermissions('production-orders:consume')
+  @RequirePermissions('ordenes-produccion:consume')
   consumeRequiredMaterials(@Param('id', ParseIntPipe) id: number) {
-    return this.orderProductionService.consumeRequiredMaterials(id);
+    return this.productionOrderService.consumeRequiredMaterials(id);
   }
 
   @Get(':id')
-  @RequirePermissions('production-orders:read')
+  @RequirePermissions('ordenes-produccion:read')
   findOne(@Param('id') id: string) {
-    return this.orderProductionService.findOne(+id);
+    return this.productionOrderService.findOne(+id);
   }
 
   @Put(':id')
-  @RequirePermissions('production-orders:update')
-  update(@Param('id') id: string, @Body() updateOrderProductionDto: UpdateOrderProductionDto) {
-    return this.orderProductionService.update(+id, updateOrderProductionDto);
+  @RequirePermissions('ordenes-produccion:update')
+  update(@Param('id') id: string, @Body() updateOrderProductionDto: UpdateProductionOrderDto) {
+    return this.productionOrderService.update(+id, updateOrderProductionDto);
+  }
+
+  @Put(':id/productos-terminados')
+  @RequirePermissions('ordenes-produccion:update')
+  updateWhithProductFinished(@Param('id', ParseIntPipe) id: number, @Body() finalizeProductionOrderDto: FinalizeProductionOrderDto) {
+    return this.productionOrderService.updateWhithProductFinished(id, finalizeProductionOrderDto);
   }
 
   @Delete(':id')
-  @RequirePermissions('production-orders:delete')
+  @RequirePermissions('ordenes-produccion:delete')
   remove(@Param('id') id: string) {
-    return this.orderProductionService.remove(+id);
+    return this.productionOrderService.remove(+id);
   }
 }

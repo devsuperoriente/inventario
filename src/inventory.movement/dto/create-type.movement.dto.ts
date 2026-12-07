@@ -1,6 +1,6 @@
 import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
-export class CreateTypeMovementDto {
+export class CreateMovementTypeDto {
   @IsString()
   @IsNotEmpty()
   name: string;

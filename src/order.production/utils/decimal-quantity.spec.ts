@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { addDecimalStrings, multiplyAndDivideDecimals, multiplyDecimals, parsePositiveModelDecimal, roundDecimalToScale, scaledIntegerToDecimal } from './decimal-quantity.js';
+import { addDecimalStrings, multiplyAndDivideDecimals, multiplyDecimals, parseNonNegativeModelDecimal, parsePositiveModelDecimal, roundDecimalToScale, scaledIntegerToDecimal } from './decimal-quantity.js';
 
 describe('decimal quantity helpers', () => {
   it('multiplies model decimals exactly without integer rounding', () => {
@@ -36,5 +36,10 @@ describe('decimal quantity helpers', () => {
     expect(() => parsePositiveModelDecimal('0', 'amount')).toThrow(BadRequestException);
     expect(() => parsePositiveModelDecimal('1.001', 'amount')).toThrow(BadRequestException);
     expect(() => parsePositiveModelDecimal('100000000', 'amount')).toThrow(BadRequestException);
+  });
+
+  it('accepts zero prices and rejects negative prices', () => {
+    expect(parseNonNegativeModelDecimal('0', 'averagePrice')).toEqual({ coefficient: 0n, scale: 0 });
+    expect(() => parseNonNegativeModelDecimal('-0.01', 'averagePrice')).toThrow(BadRequestException);
   });
 });

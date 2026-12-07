@@ -1,4 +1,4 @@
 import { PartialType } from '@nestjs/swagger';
-import { CreateTypeMovementDto } from './create-type.movement.dto.js';
+import { CreateMovementTypeDto } from './create-type.movement.dto.js';
 
-export class UpdateTypeMovementDto extends PartialType(CreateTypeMovementDto) {}
+export class UpdateMovementTypeDto extends PartialType(CreateMovementTypeDto) {}

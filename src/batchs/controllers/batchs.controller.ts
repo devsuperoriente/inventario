@@ -6,58 +6,68 @@ import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { RequirePermissions } from '../../roles/decorators/require-permissions.decorator.js';
 import { RolesGuard } from '../../roles/guards/roles.guard.js';
 import { Payload } from '../../auth/models/payload.js';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
 @Controller('lotes')
+@ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class BatchsController {
   constructor(private readonly batchsService: BatchsService) {}
 
-  @RequirePermissions('batches:create')
   @Post()
+  @RequirePermissions('lotes:create')
   create(@Body() createBatchDto: CreateBatchDto, @Request() req: any) {
     const payload = req.user as Payload;
     const userId = payload.sub;
     return this.batchsService.create(createBatchDto, userId);
   }
 
-  @RequirePermissions('batches:read')
+  @Post('sin-siesa')
+  @RequirePermissions('lotes:create')
+  createWithoutSiesa(@Body() createBatchDto: CreateBatchDto, @Request() req: any) {
+    const payload = req.user as Payload;
+    const userId = payload.sub;
+    return this.batchsService.createWithoutSiesa(createBatchDto, userId);
+  }
+
   @Get()
+  @RequirePermissions('lotes:read')
   findAll() {
     return this.batchsService.findAll();
   }
 
-  @RequirePermissions('batches:read')
   @Get('existencias')
+  @RequirePermissions('lotes:read')
   getStockSummary() {
     return this.batchsService.getStockSummary();
   }
 
-  @RequirePermissions('batches:read')
   @Get('producto/:productId/existencias')
+  @RequirePermissions('lotes:read')
   getStockByProduct(@Param('productId', ParseIntPipe) productId: number) {
     return this.batchsService.getStockByProduct(productId);
   }
 
-  @RequirePermissions('batches:read')
   @Get(':id')
+  @RequirePermissions('lotes:read')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.batchsService.findOne(id);
   }
 
-  @RequirePermissions('batches:read')
   @Get('/code/:id')
+  @RequirePermissions('lotes:read')
   findBatchsByCode(@Param('id') code: string) {
     return this.batchsService.getBatchByCode(code);
   }
 
-  @RequirePermissions('batches:update')
   @Put(':id')
+  @RequirePermissions('lotes:update')
   update(@Param('id', ParseIntPipe) id: number, @Body() updateBatchDto: UpdateBatchDto) {
     return this.batchsService.update(id, updateBatchDto);
   }
 
-  @RequirePermissions('batches:delete')
   @Delete(':id')
+  @RequirePermissions('lotes:delete')
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.batchsService.remove(id);
   }

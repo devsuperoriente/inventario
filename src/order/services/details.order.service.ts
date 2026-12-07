@@ -1,15 +1,15 @@
 import { BadRequestException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CreateDetailsOrderDto } from '../dto/create-details.order.dto.js';
-import { UpdateDetailsOrderDto } from '../dto/update-details.order.dto.js';
-import { DetailsOrder } from '../entities/details.order.entity.js';
+import { CreateOrderDetailDto } from '../dto/create-details.order.dto.js';
+import { UpdateOrderDetailDto } from '../dto/update-details.order.dto.js';
+import { OrderDetail } from '../entities/details.order.entity.js';
 
 @Injectable()
-export class DetailsOrderService {
+export class OrderDetailService {
   constructor(
-    @InjectRepository(DetailsOrder)
-    private readonly detailsOrderRepository: Repository<DetailsOrder>,
+    @InjectRepository(OrderDetail)
+    private readonly detailsOrderRepository: Repository<OrderDetail>,
   ) {}
 
   findAll() {
@@ -35,7 +35,7 @@ export class DetailsOrderService {
     return detailsOrder;
   }
 
-  async create(createDetailsOrderDto: CreateDetailsOrderDto) {
+  async create(createDetailsOrderDto: CreateOrderDetailDto) {
     try {
       const orderDetail = await this.detailsOrderRepository.save({
         ...createDetailsOrderDto,
@@ -51,7 +51,7 @@ export class DetailsOrderService {
     }
   }
 
-  async update(id: number, updateDetailsOrderDto: UpdateDetailsOrderDto) {
+  async update(id: number, updateDetailsOrderDto: UpdateOrderDetailDto) {
     try {
       const detailsOrder = await this.findOne(id);
 

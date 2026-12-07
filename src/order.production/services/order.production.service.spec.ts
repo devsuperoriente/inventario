@@ -1,13 +1,16 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { OrderProductionService } from './order.production.service.js';
-import { OrderProduction } from '../entities/order.production.entity.js';
+import { ProductionOrderService } from './order.production.service.js';
+import { ProductionOrder } from '../entities/order.production.entity.js';
 import { Recipe } from '../../recipe/entities/recipe.entity.js';
 import { RawMaterialConsumption } from '../../raw.material.consumption/entities/raw.material.consumption.entity.js';
 import { Batch } from '../../batchs/entities/batch.entity.js';
 import { InventoryMovement } from '../../inventory.movement/entities/inventory.movement.entity.js';
-import { TypeMovement } from '../../inventory.movement/entities/type.movement.entity.js';
+import { MovementType } from '../../inventory.movement/entities/type.movement.entity.js';
+import { State } from '../entities/state.entity.js';
+import { FinishedBatchService } from '../../finished.batch/services/finished.batch.service.js';
+import { FinishedBatch } from '../../finished.batch/entities/finished.batch.entity.js';
 
 describe('OrderProductionService', () => {
   type ConsumptionOrderFixture = {
@@ -18,7 +21,7 @@ describe('OrderProductionService', () => {
     product?: { id: number; category: { id: number } };
   };
 
-  let service: OrderProductionService;
+  let service: ProductionOrderService;
   let repository: {
     manager: { transaction: ReturnType<typeof vi.fn> };
     find: ReturnType<typeof vi.fn>;
@@ -31,6 +34,7 @@ describe('OrderProductionService', () => {
     find: ReturnType<typeof vi.fn>;
     findOne: ReturnType<typeof vi.fn>;
   };
+  let finishedBatchService: { createForProductionOrder: ReturnType<typeof vi.fn> };
   const configureConsumptionTransaction = ({ order, batches = [], existingConsumptions = 0 }: { order: ConsumptionOrderFixture; batches?: Batch[]; existingConsumptions?: number }) => {
     const batchesQueryBuilder = {
       where: vi.fn().mockReturnThis(),
@@ -58,10 +62,11 @@ describe('OrderProductionService', () => {
     };
     const transactionOrderRepository = {
       findOne: vi.fn().mockResolvedValueOnce(order).mockResolvedValueOnce(order),
+      save: vi.fn(async (order) => order),
     };
     const manager = {
-      getRepository: (entity: typeof OrderProduction | typeof Recipe | typeof RawMaterialConsumption | typeof Batch | typeof InventoryMovement | typeof TypeMovement) => {
-        if (entity === OrderProduction) return transactionOrderRepository;
+      getRepository: (entity: typeof ProductionOrder | typeof Recipe | typeof RawMaterialConsumption | typeof Batch | typeof InventoryMovement | typeof MovementType) => {
+        if (entity === ProductionOrder) return transactionOrderRepository;
         if (entity === Recipe) return recipesRepository;
         if (entity === RawMaterialConsumption) return consumptionsRepository;
         if (entity === Batch) return batchRepository;
@@ -93,12 +98,13 @@ describe('OrderProductionService', () => {
       find: vi.fn(),
       findOne: vi.fn(),
     };
+    finishedBatchService = { createForProductionOrder: vi.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [OrderProductionService, { provide: getRepositoryToken(OrderProduction), useValue: repository }, { provide: getRepositoryToken(Recipe), useValue: recipesRepository }],
+      providers: [ProductionOrderService, { provide: getRepositoryToken(ProductionOrder), useValue: repository }, { provide: getRepositoryToken(Recipe), useValue: recipesRepository }, { provide: FinishedBatchService, useValue: finishedBatchService }],
     }).compile();
 
-    service = module.get<OrderProductionService>(OrderProductionService);
+    service = module.get<ProductionOrderService>(ProductionOrderService);
   });
 
   it('should be defined', () => {
@@ -165,7 +171,7 @@ describe('OrderProductionService', () => {
     repository.findOne.mockResolvedValue({
       id: 7,
       quantitySheduled: '2.25',
-      product: { id: 3, category: { id: 2, name: 'Producto Final' } },
+      product: { id: 3, category: { id: 3, name: 'Producto Final' } },
     });
     recipesRepository.find.mockResolvedValue([
       {
@@ -216,7 +222,7 @@ describe('OrderProductionService', () => {
     repository.findOne.mockResolvedValue({
       id: 7,
       quantitySheduled: '1',
-      product: { id: 3, category: { id: 2, name: 'Producto Final' } },
+      product: { id: 3, category: { id: 3, name: 'Producto Final' } },
     });
     recipesRepository.find.mockResolvedValue([
       { id: 5, name: 'Masa', version: '1' },
@@ -230,7 +236,7 @@ describe('OrderProductionService', () => {
     repository.findOne.mockResolvedValue({
       id: 7,
       quantitySheduled: '1',
-      product: { id: 3, category: { id: 2, name: 'Producto Final' } },
+      product: { id: 3, category: { id: 3, name: 'Producto Final' } },
     });
     recipesRepository.find.mockResolvedValue([]);
 
@@ -241,7 +247,7 @@ describe('OrderProductionService', () => {
     repository.findOne.mockResolvedValue({
       id: 7,
       quantitySheduled: '1',
-      product: { id: 3, category: { id: 2, name: 'Producto Final' } },
+      product: { id: 3, category: { id: 3, name: 'Producto Final' } },
     });
     recipesRepository.find.mockResolvedValue([
       {
@@ -258,8 +264,8 @@ describe('OrderProductionService', () => {
       id: 7,
       numberOrder: 'OP-000007',
       quantitySheduled: '2',
-      state: { name: 'EN DOSIFICACION' },
-      product: { id: 3, category: { id: 2 } },
+      state: { name: 'PENDIENTE' },
+      product: { id: 3, category: { id: 3 } },
     };
     const earlierBatch = {
       id: 1,
@@ -285,6 +291,7 @@ describe('OrderProductionService', () => {
             product: {
               id: 9,
               name: 'Harina',
+              averagePrice: '2.50',
               unitsMeasurement: { id: 1, name: 'GRAMO', abbreviation: 'g' },
             },
           },
@@ -328,6 +335,8 @@ describe('OrderProductionService', () => {
     expect(earlierBatch.quantityAvailable).toBe('0');
     expect(laterBatch.quantityAvailable).toBe('2.25');
     expect(consumptionsRepository.save).toHaveBeenCalledTimes(1);
+    expect(consumptionsRepository.create).toHaveBeenNthCalledWith(1, expect.objectContaining({ quantity: '1.25', priceTotalInGrOrMl: '3.13' }));
+    expect(consumptionsRepository.create).toHaveBeenNthCalledWith(2, expect.objectContaining({ quantity: '0.75', priceTotalInGrOrMl: '1.88' }));
     expect(inventoryMovementsRepository.save).toHaveBeenCalledTimes(1);
     expect(inventoryMovementsRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -345,8 +354,8 @@ describe('OrderProductionService', () => {
     const order = {
       id: 7,
       quantitySheduled: '2',
-      state: { name: 'EN DOSIFICACION' },
-      product: { id: 3, category: { id: 2 } },
+      state: { name: 'PENDIENTE' },
+      product: { id: 3, category: { id: 3 } },
     };
     const { batchRepository, consumptionsRepository, inventoryMovementsRepository } = configureConsumptionTransaction({
       order,
@@ -363,6 +372,7 @@ describe('OrderProductionService', () => {
             product: {
               id: 9,
               name: 'Harina',
+              averagePrice: '2.50',
               unitsMeasurement: { id: 1, name: 'GRAMO', abbreviation: 'g' },
             },
           },
@@ -379,8 +389,8 @@ describe('OrderProductionService', () => {
   it('rejects duplicate consumption attempts for the same order', async () => {
     const order = {
       id: 7,
-      state: { name: 'EN DOSIFICACION' },
-      product: { id: 3, category: { id: 2 } },
+      state: { name: 'PENDIENTE' },
+      product: { id: 3, category: { id: 3 } },
     };
     const { consumptionsRepository } = configureConsumptionTransaction({
       order,
@@ -394,16 +404,52 @@ describe('OrderProductionService', () => {
     expect(recipesRepository.find).not.toHaveBeenCalled();
   });
 
-  it('only records consumption while the order is in dosing', async () => {
+  it('rejects consumption for orders that are not pending', async () => {
     const order = {
       id: 7,
       state: { name: 'APROBADA' },
-      product: { id: 3, category: { id: 2 } },
+      product: { id: 3, category: { id: 3 } },
     };
     configureConsumptionTransaction({ order });
 
-    await expect(service.consumeRequiredMaterials(7)).rejects.toThrow(/EN DOSIFICACION/);
+    await expect(service.consumeRequiredMaterials(7)).rejects.toThrow(/PENDIENTE/);
     expect(recipesRepository.find).not.toHaveBeenCalled();
+  });
+
+  it('rejects consumption when the raw material has no average price', async () => {
+    const order = {
+      id: 7,
+      quantitySheduled: '1',
+      state: { name: 'PENDIENTE' },
+      product: { id: 3, category: { id: 3 } },
+    };
+    const { batchRepository, consumptionsRepository, inventoryMovementsRepository } = configureConsumptionTransaction({
+      order,
+      batches: [{ id: 1, code: 'L-000001', quantityAvailable: '1' } as Batch],
+    });
+    recipesRepository.find.mockResolvedValue([
+      {
+        id: 5,
+        baseYield: '1',
+        detailsRecipe: [
+          {
+            id: 11,
+            amount: '1',
+            product: {
+              id: 9,
+              name: 'Harina',
+              averagePrice: null,
+              unitsMeasurement: { id: 1, name: 'GRAMO', abbreviation: 'g' },
+            },
+          },
+        ],
+      },
+    ]);
+
+    await expect(service.consumeRequiredMaterials(7)).rejects.toThrow(/precio promedio válido/);
+    expect(batchRepository.save).not.toHaveBeenCalled();
+    expect(consumptionsRepository.save).not.toHaveBeenCalled();
+    expect(inventoryMovementsRepository.save).not.toHaveBeenCalled();
   });
 
   it('updates a production order', async () => {
@@ -413,7 +459,7 @@ describe('OrderProductionService', () => {
       date: new Date('2026-10-15T10:00:00.000Z'),
       state: { id: 2 },
       product: { id: 3 },
-    } as OrderProduction;
+    } as ProductionOrder;
     const updatedOrder = { ...order, numberOrder: 'PROD-2', state: { id: 4 } };
     repository.findOne.mockResolvedValueOnce(order).mockResolvedValueOnce(updatedOrder);
     repository.merge.mockReturnValue(updatedOrder);
@@ -427,8 +473,72 @@ describe('OrderProductionService', () => {
     expect(repository.save).toHaveBeenCalledWith(updatedOrder);
   });
 
+  it('finalizes a production order before creating its finished batch in one transaction', async () => {
+    const finalizedState = { id: 5, name: 'FINALIZADA' };
+    const order = {
+      id: 7,
+      product: { id: 3 },
+      state: { id: 4, name: 'EN PRODUCCION' },
+    } as ProductionOrder;
+    const finishedBatch = {
+      id: 12,
+      codeBatch: '123',
+      quantityProduced: 8,
+      productionDate: new Date('2026-10-15T10:00:00.000Z'),
+    } as FinishedBatch;
+    const orderRepository = {
+      findOne: vi.fn().mockResolvedValue(order),
+      save: vi.fn(async (value) => value),
+    };
+    const stateRepository = {
+      findOneBy: vi.fn().mockResolvedValue(finalizedState),
+    };
+    const inventoryMovement = { id: 21, quantity: 8, balancePrevius: 0, balanceCurrent: 8 };
+    const inventoryMovementRepository = {
+      create: vi.fn((value) => value),
+      save: vi.fn().mockResolvedValue(inventoryMovement),
+    };
+    const entryTypeRepository = {
+      findOne: vi.fn().mockResolvedValue({ id: 9, name: 'ENTRADA', isActive: true }),
+    };
+    const manager = {
+      getRepository: (entity: typeof ProductionOrder | typeof State | typeof FinishedBatch | typeof MovementType | typeof InventoryMovement) => {
+        if (entity === ProductionOrder) return orderRepository;
+        if (entity === State) return stateRepository;
+        if (entity === MovementType) return entryTypeRepository;
+        if (entity === InventoryMovement) return inventoryMovementRepository;
+        return { save: vi.fn() };
+      },
+    };
+    repository.manager.transaction.mockImplementation((callback) => callback(manager));
+    finishedBatchService.createForProductionOrder.mockResolvedValue(finishedBatch);
+    const finalizeData = {
+      quantityProduced: 8,
+      productionDate: new Date('2026-10-15T10:00:00.000Z'),
+      expirationDate: new Date('2026-11-15T10:00:00.000Z'),
+    };
+
+    await expect(service.updateWhithProductFinished(7, finalizeData)).resolves.toEqual({
+      orden: order,
+      loteTerminado: finishedBatch,
+      movimientoInventario: inventoryMovement,
+    });
+    expect(orderRepository.save).toHaveBeenCalledWith(expect.objectContaining({ quantityProduced: 8, state: finalizedState }));
+    expect(finishedBatchService.createForProductionOrder).toHaveBeenCalledWith(manager, order, finalizeData);
+    expect(orderRepository.save.mock.invocationCallOrder[0]).toBeLessThan(finishedBatchService.createForProductionOrder.mock.invocationCallOrder[0]);
+    expect(inventoryMovementRepository.create).toHaveBeenCalledWith(expect.objectContaining({
+      quantity: finishedBatch.quantityProduced,
+      balancePrevius: 0,
+      balanceCurrent: finishedBatch.quantityProduced,
+      product: { id: order.product.id },
+      ordersProduction: { id: order.id },
+      typeMovement: { id: 9 },
+    }));
+    expect(finishedBatchService.createForProductionOrder.mock.invocationCallOrder[0]).toBeLessThan(inventoryMovementRepository.save.mock.invocationCallOrder[0]);
+  });
+
   it('removes an existing production order', async () => {
-    const order = { id: 1, numberOrder: 'PROD-1' } as OrderProduction;
+    const order = { id: 1, numberOrder: 'PROD-1' } as ProductionOrder;
     repository.findOne.mockResolvedValue(order);
 
     await expect(service.remove(1)).resolves.toEqual({

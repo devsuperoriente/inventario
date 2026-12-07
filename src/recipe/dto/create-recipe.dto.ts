@@ -28,6 +28,11 @@ export class CreateRecipeDto {
   baseYield: number;
 
   @Type(() => Number)
+  @IsNumber()
+  @IsPositive()
+  baseBatch: number;
+
+  @Type(() => Number)
   @IsInt()
   @IsPositive()
   productId: number;

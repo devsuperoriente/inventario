@@ -14,7 +14,10 @@ export class Batch {
   id: number;
 
   @Column({ type: 'varchar', length: 100, nullable: false })
-  code?: string;
+  code: string;
+
+  @Column({ type: 'varchar', length: 100, nullable: false, name: 'invoice_code' })
+  invoiceCode: string;
 
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'quantity_initial' })
   quantityInitial: number | string | null;
@@ -32,79 +35,34 @@ export class Batch {
   conservationMethod: ConservationMethod;
 
   // Mediciones de temperatura
-  @Column({
-    type: 'decimal',
-    precision: 10,
-    scale: 2,
-    nullable: true,
-    name: 'temperature_1',
-  })
+  @Column({ type: 'decimal',  precision: 10, scale: 2, nullable: true, name: 'temperature_1',  })
   temperature1: number | string | null;
 
-  @Column({
-    type: 'decimal',
-    precision: 10,
-    scale: 2,
-    nullable: true,
-    name: 'temperature_2',
-  })
+  @Column({type: 'decimal',  precision: 10, scale: 2, nullable: true, name: 'temperature_2', })
   temperature2: number | string | null;
 
-  @Column({
-    type: 'decimal',
-    precision: 10,
-    scale: 2,
-    nullable: true,
-    name: 'temperature_3',
-  })
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'temperature_3', })
   temperature3: number | string | null;
 
   // Promedio calculado
-  @Column({
-    type: 'decimal',
-    precision: 10,
-    scale: 2,
-    nullable: true,
-    name: 'average_temperature',
-  })
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'average_temperature',  })
   averageTemperature: number | string | null;
 
   // Características de calidad
-  @Column({
-    type: 'boolean',
-    default: false,
-    name: 'organoleptic_characteristics',
-  })
+  @Column({type: 'boolean', default: false, name: 'organoleptic_characteristics',  })
   organolepticCharacteristics: boolean;
 
-  @Column({
-    type: 'boolean',
-    default: false,
-    name: 'quality_certificate',
-  })
+  @Column({ type: 'boolean', default: false, name: 'quality_certificate', })
   qualityCertificate: boolean;
 
-  @Column({
-    type: 'boolean',
-    default: false,
-    name: 'packaging_characteristics',
-  })
+  @Column({ type: 'boolean', default: false, name: 'packaging_characteristics', })
   packagingCharacteristics: boolean;
 
-  @Column({
-    type: 'boolean',
-    default: false,
-    name: 'transport_characteristics',
-  })
+  @Column({ type: 'boolean', default: false, name: 'transport_characteristics',  })
   transportCharacteristics: boolean;
 
   // Resultado de inspección
-  @Column({
-    type: 'enum',
-    enum: QualityStatus,
-    name: 'quality_status',
-    nullable: false,
-  })
+  @Column({ type: 'enum', enum: QualityStatus, name: 'quality_status', nullable: false,  })
   qualityStatus: QualityStatus;
 
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'price_unit' })
@@ -141,7 +99,7 @@ export class Batch {
   @OneToMany(() => InventoryMovement, (inventoryMovement) => inventoryMovement.batch)
   inventoryMovements: InventoryMovement[];
 
-  @OneToMany(() => RawMaterialConsumption, (rawMaterial) => rawMaterial.batch)
+  @OneToMany(() => RawMaterialConsumption, (rawMaterial) => rawMaterial.batch )
   rawMaterials: RawMaterialConsumption[];
 }
 

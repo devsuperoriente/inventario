@@ -1,7 +1,7 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { Batch } from '../../batchs/entities/batch.entity.js';
-import { OrderProduction } from '../../order.production/entities/order.production.entity.js';
+import { ProductionOrder } from '../../order.production/entities/order.production.entity.js';
 
 @Entity({ name: 'raw_material_consumptions' })
 export class RawMaterialConsumption {
@@ -10,6 +10,9 @@ export class RawMaterialConsumption {
 
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   quantity: number | string | null;
+
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'price_total_in_gr_or_ml' })
+  priceTotalInGrOrMl: number | string | null;
 
   @Column({ type: 'timestamp' })
   date: Date;
@@ -27,7 +30,7 @@ export class RawMaterialConsumption {
   @JoinColumn({ name: 'batch_id' })
   batch: Relation<Batch>;
 
-  @ManyToOne(() => OrderProduction, (orderProduction) => orderProduction.rawMaterials, { nullable: false })
+  @ManyToOne(() => ProductionOrder, (orderProduction) => orderProduction.rawMaterials, { nullable: false })
   @JoinColumn({ name: 'order_production_id' })
-  ordersProduction: Relation<OrderProduction>;
+  ordersProduction: Relation<ProductionOrder>;
 }

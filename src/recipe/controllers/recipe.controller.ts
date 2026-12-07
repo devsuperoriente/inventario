@@ -5,38 +5,40 @@ import { UpdateRecipeDto } from '../dto/update-recipe.dto.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../roles/guards/roles.guard.js';
 import { RequirePermissions } from '../../roles/decorators/require-permissions.decorator.js';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
 @Controller('recetas')
+@ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class RecipeController {
   constructor(private readonly recipeService: RecipeService) {}
 
-  @RequirePermissions('recipes:create')
   @Post()
+  @RequirePermissions('recetas:create')
   create(@Body() createRecipeDto: CreateRecipeDto) {
     return this.recipeService.create(createRecipeDto);
   }
 
-  @RequirePermissions('recipes:read')
   @Get()
+  @RequirePermissions('recetas:read')
   findAll() {
     return this.recipeService.findAll();
   }
 
-  @RequirePermissions('recipes:read')
   @Get(':id')
+  @RequirePermissions('recetas:read')
   findOne(@Param('id') id: string) {
     return this.recipeService.findOne(+id);
   }
 
-  @RequirePermissions('recipes:update')
   @Put(':id')
+  @RequirePermissions('recetas:update')
   update(@Param('id') id: string, @Body() updateRecipeDto: UpdateRecipeDto) {
     return this.recipeService.update(+id, updateRecipeDto);
   }
 
-  @RequirePermissions('recipes:delete')
   @Delete(':id')
+  @RequirePermissions('recetas:delete')
   remove(@Param('id') id: string) {
     return this.recipeService.remove(+id);
   }

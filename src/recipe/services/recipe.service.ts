@@ -20,7 +20,7 @@ export class RecipeService {
   async findOne(id: number) {
     const recipe = await this.recipesRepository.findOne({ where: { id }, relations: { product: true } });
     if (!recipe) {
-      throw new NotFoundException(`Recipe with ID ${id} not found`);
+      throw new NotFoundException(`Receta con ID ${id} no encontrada`);
     }
     return recipe;
   }
@@ -36,13 +36,13 @@ export class RecipeService {
           relations: { recipe: true, category: true },
         });
         if (!product) {
-          throw new NotFoundException(`Product with ID ${productId} not found`);
+          throw new NotFoundException(`Producto ${productId} no encontrado`);
         }
-        if (product.category.id !== 2) {
-          throw new BadRequestException(`Product ${productId} must have category ID 2`);
+        if (product.category.id !== 3) {
+          throw new BadRequestException(`Producto ${productId} No pertenece a la categoría 3(Producto terminado)`);
         }
         if (product.recipe) {
-          throw new ConflictException(`Product ${productId} already has a recipe`);
+          throw new ConflictException(`Producto ${productId} ya tiene una receta asociada`);
         }
 
         const recipe = recipesRepository.create({ ...recipeFields, product });
@@ -80,13 +80,13 @@ export class RecipeService {
             relations: { recipe: true, category: true },
           });
           if (!product) {
-            throw new NotFoundException(`Product with ID ${productId} not found`);
+            throw new NotFoundException(`Producto con ID ${productId} no encontrado`);
           }
-          if (product.category.id !== 2) {
-            throw new BadRequestException(`Product ${productId} must have category ID 2`);
+          if (product.category.id !== 3) {
+            throw new BadRequestException(`Producto ${productId} No pertenece a la categoría 3(Producto terminado)`);
           }
           if (product.recipe) {
-            throw new ConflictException(`Product ${productId} already has a recipe`);
+            throw new ConflictException(`Producto ${productId} ya tiene una receta asociada`);
           }
           updatedRecipe.product = product;
         }

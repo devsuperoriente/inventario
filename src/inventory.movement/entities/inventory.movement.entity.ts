@@ -1,8 +1,9 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { Batch } from '../../batchs/entities/batch.entity.js';
-import { OrderProduction } from '../../order.production/entities/order.production.entity.js';
-import { TypeMovement } from './type.movement.entity.js';
+import { ProductionOrder } from '../../order.production/entities/order.production.entity.js';
+import { Product } from '../../products/entities/product.entity.js';
+import { MovementType } from './type.movement.entity.js';
 
 @Entity({ name: 'inventory_movements' })
 export class InventoryMovement {
@@ -30,17 +31,21 @@ export class InventoryMovement {
   @UpdateDateColumn({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP', name: 'updated_at' })
   updatedAt: Date;
 
-  @ManyToOne(() => Batch, (batch) => batch.inventoryMovements, { nullable: false })
+  @ManyToOne(() => Batch, (batch) => batch.inventoryMovements, { nullable: true })
   @JoinColumn({ name: 'batch_id' })
-  batch: Relation<Batch>;
+  batch: Relation<Batch> | null;
 
-  @ManyToOne(() => OrderProduction, (orderProduction) => orderProduction.inventoryMovements, { nullable: true })
+  @ManyToOne(() => Product, (product) => product.inventoryMovements, { nullable: true })
+  @JoinColumn({ name: 'product_id' })
+  product: Relation<Product> | null;
+
+  @ManyToOne(() => ProductionOrder, (orderProduction) => orderProduction.inventoryMovements, { nullable: true })
   @JoinColumn({ name: 'order_production_id' })
-  ordersProduction: Relation<OrderProduction> | null;
+  ordersProduction: Relation<ProductionOrder> | null;
 
-  @ManyToOne(() => TypeMovement, (typeMovement) => typeMovement.inventoryMovements, { nullable: false })
+  @ManyToOne(() => MovementType, (typeMovement) => typeMovement.inventoryMovements, { nullable: false })
   @JoinColumn({ name: 'type_movement_id' })
-  typeMovement: Relation<TypeMovement>;
+  typeMovement: Relation<MovementType>;
 }
 
 /*

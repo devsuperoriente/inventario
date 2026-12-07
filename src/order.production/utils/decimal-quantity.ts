@@ -7,14 +7,15 @@ interface Decimal {
   scale: number;
 }
 
-export function parsePositiveModelDecimal(value: DecimalValue, label: string): Decimal {
+function parseModelDecimal(value: DecimalValue, label: string, allowZero: boolean): Decimal {
+  const requirement = allowZero ? 'no negativo' : 'positivo';
   if (value === null || value === undefined || (typeof value === 'number' && !Number.isFinite(value))) {
-    throw new BadRequestException(`${label} debe ser un número decimal positivo`);
+    throw new BadRequestException(`${label} debe ser un número decimal ${requirement}`);
   }
 
   const match = /^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(String(value));
   if (!match) {
-    throw new BadRequestException(`${label} debe ser un número decimal positivo`);
+    throw new BadRequestException(`${label} debe ser un número decimal ${requirement}`);
   }
 
   const [, sign, integer, fraction = '', exponentText = '0'] = match;
@@ -35,8 +36,8 @@ export function parsePositiveModelDecimal(value: DecimalValue, label: string): D
     scale -= 1;
   }
 
-  if (sign === '-' || coefficient <= 0n) {
-    throw new BadRequestException(`${label} debe ser un número decimal positivo`);
+  if (sign === '-' || (!allowZero && coefficient <= 0n)) {
+    throw new BadRequestException(`${label} debe ser un número decimal ${requirement}`);
   }
   const integerDigits = Math.max(0, digits.length - scale);
   if (scale > 2 || integerDigits > 8) {
@@ -44,6 +45,14 @@ export function parsePositiveModelDecimal(value: DecimalValue, label: string): D
   }
 
   return { coefficient, scale };
+}
+
+export function parsePositiveModelDecimal(value: DecimalValue, label: string): Decimal {
+  return parseModelDecimal(value, label, false);
+}
+
+export function parseNonNegativeModelDecimal(value: DecimalValue, label: string): Decimal {
+  return parseModelDecimal(value, label, true);
 }
 
 export function multiplyDecimals(left: Decimal, right: Decimal): string {

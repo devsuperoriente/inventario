@@ -5,7 +5,7 @@ import { CreateInventoryMovementDto } from '../dto/create-inventory.movement.dto
 import { UpdateInventoryMovementDto } from '../dto/update-inventory.movement.dto.js';
 import { InventoryMovement } from '../entities/inventory.movement.entity.js';
 import { Batch } from '../../batchs/entities/batch.entity.js';
-import { TypeMovement } from '../entities/type.movement.entity.js';
+import { MovementType } from '../entities/type.movement.entity.js';
 import { decimalToScaledInteger, parsePositiveModelDecimal, scaledIntegerToDecimal } from '../../order.production/utils/decimal-quantity.js';
 
 @Injectable()
@@ -17,14 +17,14 @@ export class InventoryMovementService {
 
   findAll() {
     return this.inventoryMovementsRepository.find({
-      relations: { batch: true, ordersProduction: true, typeMovement: true },
+      relations: { batch: true, product: true, ordersProduction: true, typeMovement: true },
     });
   }
 
   async findOne(id: number) {
     const inventoryMovement = await this.inventoryMovementsRepository.findOne({
       where: { id },
-      relations: { batch: true, ordersProduction: true, typeMovement: true },
+      relations: { batch: true, product: true, ordersProduction: true, typeMovement: true },
     });
     if (!inventoryMovement) {
       throw new NotFoundException(`Inventory movement with ID ${id} not found`);
@@ -38,7 +38,7 @@ export class InventoryMovementService {
       const savedMovement = await this.inventoryMovementsRepository.manager.transaction(async (manager) => {
         const movementRepository = manager.getRepository(InventoryMovement);
         const batchRepository = manager.getRepository(Batch);
-        const typeMovementRepository = manager.getRepository(TypeMovement);
+        const typeMovementRepository = manager.getRepository(MovementType);
         const batch = await batchRepository.findOne({
           where: { id: batchId },
           lock: { mode: 'pessimistic_write' },

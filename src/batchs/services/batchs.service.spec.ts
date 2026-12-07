@@ -5,13 +5,17 @@ import { BatchsService } from './batchs.service.js';
 import { Batch } from '../entities/batch.entity.js';
 import { CreateBatchDto } from '../dto/create-batch.dto.js';
 import { InventoryMovement } from '../../inventory.movement/entities/inventory.movement.entity.js';
-import { TypeMovement } from '../../inventory.movement/entities/type.movement.entity.js';
+import { MovementType } from '../../inventory.movement/entities/type.movement.entity.js';
 import { Product } from '../../products/entities/product.entity.js';
 import { ConservationMethod } from '../enums/conservation-method.enum.js';
 import { QualityStatus } from '../enums/quality-status.enum.js';
+import { SiesaService } from '../../siesa/services/siesa.service.js';
+import { SiesaPurchaseMapper } from '../../siesa/mappers/siesa-purchase.mapper.js';
 
 describe('BatchsService', () => {
   let service: BatchsService;
+  let siesaService: { ejecutarImportacionEstandar: ReturnType<typeof vi.fn> };
+  let purchaseInputs: unknown[];
   let repository: {
     manager: { transaction: ReturnType<typeof vi.fn> };
     create: ReturnType<typeof vi.fn>;
@@ -24,6 +28,8 @@ describe('BatchsService', () => {
   };
 
   beforeEach(async () => {
+    vi.restoreAllMocks();
+    purchaseInputs = [];
     repository = {
       manager: { transaction: vi.fn() },
       create: vi.fn(),
@@ -34,9 +40,14 @@ describe('BatchsService', () => {
       merge: vi.fn(),
       remove: vi.fn(),
     };
+    siesaService = { ejecutarImportacionEstandar: vi.fn().mockResolvedValue({ ok: true }) };
+    vi.spyOn(SiesaPurchaseMapper, 'toSiesaPayload').mockImplementation((input) => {
+      purchaseInputs.push(input);
+      return { Inicial: [], Documentos: [], Movimientos: [], Final: [] };
+    });
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [BatchsService, { provide: getRepositoryToken(Batch), useValue: repository }],
+      providers: [BatchsService, { provide: getRepositoryToken(Batch), useValue: repository }, { provide: SiesaService, useValue: siesaService }],
     }).compile();
 
     service = module.get<BatchsService>(BatchsService);
@@ -141,20 +152,34 @@ describe('BatchsService', () => {
     });
   });
 
-  it('creates a batch and its initial inventory entry atomically', async () => {
+  it('creates batches for multiple products and imports one Siesa document', async () => {
     const createBatchDto = {
+      code: 'L-000001',
       entryDate: new Date('2026-01-01'),
-      expirationDate: new Date('2026-02-01'),
-      quantityInitial: 12,
-      quantityAvailable: 12,
-      productId: 4,
       providerId: 5,
-      observation: 'Test batch',
-      imageUrl: 'batch.png',
+      products: [
+        {
+          expirationDate: new Date('2026-02-01'),
+          quantityInitial: 12,
+          productId: 4,
+          priceUnitInGrOrMl: 2,
+          conservationMethod: ConservationMethod.REFRIGERACION,
+          qualityStatus: QualityStatus.ACEPTADO,
+        },
+        {
+          expirationDate: new Date('2026-03-01'),
+          quantityInitial: 3,
+          productId: 9,
+          priceUnitInGrOrMl: 2,
+          conservationMethod: ConservationMethod.CONGELADO,
+          qualityStatus: QualityStatus.ACEPTADO,
+        },
+      ],
     } satisfies CreateBatchDto;
+    let batchId = 0;
     const batchRepository = {
       create: vi.fn((value) => value),
-      save: vi.fn(async (value) => ({ id: 1, ...value })),
+      save: vi.fn(async (value) => ({ id: ++batchId, ...value })),
     };
     const inventoryMovementsRepository = {
       create: vi.fn((value) => value),
@@ -163,54 +188,148 @@ describe('BatchsService', () => {
     const typeMovementsRepository = {
       findOne: vi.fn().mockResolvedValue({ id: 6, name: 'ENTRADA', isActive: true }),
     };
+    const productRepository = {
+      findOne: vi.fn(async ({ where }: { where: { id: number } }) => ({
+        id: where.id,
+        code: `P-${where.id}`,
+        quantityInGrams: 1,
+        priceUnit: 2,
+        abbreviationUnitSiesa: 'kg',
+      })),
+      save: vi.fn(),
+    };
+    const providerRepository = {
+      findOne: vi.fn().mockResolvedValue({ id: 5, nit: '900123456' }),
+    };
     repository.manager.transaction.mockImplementation((callback) =>
       callback({
-        getRepository: (entity: typeof Batch | typeof InventoryMovement | typeof TypeMovement) => {
+        getRepository: (entity: typeof Batch | typeof Product | typeof InventoryMovement | typeof MovementType) => {
           if (entity === Batch) return batchRepository;
+          if (entity === Product) return productRepository;
           if (entity === InventoryMovement) return inventoryMovementsRepository;
-          return typeMovementsRepository;
+          if (entity === MovementType) return typeMovementsRepository;
+          return providerRepository;
         },
       }),
     );
 
-    await expect(service.create(createBatchDto)).resolves.toMatchObject({
-      id: 1,
-      code: 'L-000001',
-      quantityInitial: 12,
-      quantityAvailable: 12,
-    });
+    await expect(service.create(createBatchDto, 7)).resolves.toMatchObject([
+      { id: 1, code: 'L-000001', quantityInitial: 12, product: { id: 4 } },
+      { id: 2, code: 'L-000001', quantityInitial: 3, product: { id: 9 } },
+    ]);
     expect(typeMovementsRepository.findOne).toHaveBeenCalledWith({
       where: { name: 'ENTRADA', isActive: true },
     });
-    expect(inventoryMovementsRepository.create).toHaveBeenCalledWith({
-      quantity: 12,
-      balancePrevius: 0,
-      balanceCurrent: 12,
-      date: createBatchDto.entryDate,
-      observation: 'Entrada inicial del lote L-000001',
-      batch: { id: 1 },
-      typeMovement: { id: 6 },
+    expect(inventoryMovementsRepository.save).toHaveBeenCalledTimes(2);
+    expect(purchaseInputs[0]).toEqual({
+      fecha: createBatchDto.entryDate,
+      nitProveedor: '900123456',
+      lote: 'L-000001',
+      items: [
+        { referencia: 'P-4', unidad: 'KG  ', cantidad: 0.012, valorBruto: '24' },
+        { referencia: 'P-9', unidad: 'KG  ', cantidad: 0.003, valorBruto: '6' },
+      ],
     });
-    expect(inventoryMovementsRepository.save).toHaveBeenCalledOnce();
+    expect(siesaService.ejecutarImportacionEstandar).toHaveBeenCalledOnce();
+  });
+
+  it('creates batches without importing them to Siesa', async () => {
+    const batchRepository = {
+      create: vi.fn((value) => value),
+      save: vi.fn(async (value) => value),
+    };
+    const inventoryMovementsRepository = {
+      create: vi.fn((value) => value),
+      save: vi.fn(async (value) => value),
+    };
+    const typeMovementsRepository = {
+      findOne: vi.fn().mockResolvedValue({ id: 6, name: 'ENTRADA', isActive: true }),
+    };
+    const productRepository = {
+      findOne: vi.fn(async ({ where }: { where: { id: number } }) => ({
+        id: where.id,
+        code: `P-${where.id}`,
+        quantityInGrams: 1,
+        priceUnit: 2,
+      })),
+      save: vi.fn(),
+    };
+    const providerRepository = {
+      findOne: vi.fn().mockResolvedValue({ id: 5, nit: '900123456' }),
+    };
+    repository.manager.transaction.mockImplementation((callback) =>
+      callback({
+        getRepository: (entity: typeof Batch | typeof Product | typeof InventoryMovement | typeof MovementType) => {
+          if (entity === Batch) return batchRepository;
+          if (entity === Product) return productRepository;
+          if (entity === InventoryMovement) return inventoryMovementsRepository;
+          if (entity === MovementType) return typeMovementsRepository;
+          return providerRepository;
+        },
+      }),
+    );
+
+    const result = await service.createWithoutSiesa(
+      {
+        code: 'L-000005',
+        providerId: 5,
+        products: [
+          {
+            productId: 4,
+            quantityInitial: 12,
+            expirationDate: new Date('2026-02-01'),
+            conservationMethod: ConservationMethod.REFRIGERACION,
+            qualityStatus: QualityStatus.ACEPTADO,
+          },
+          {
+            productId: 9,
+            quantityInitial: 3,
+            expirationDate: new Date('2026-03-01'),
+            conservationMethod: ConservationMethod.CONGELADO,
+            qualityStatus: QualityStatus.ACEPTADO,
+          },
+        ],
+      },
+      7,
+    );
+
+    expect(result).toHaveLength(2);
+    expect(inventoryMovementsRepository.save).toHaveBeenCalledTimes(2);
+    expect(siesaService.ejecutarImportacionEstandar).not.toHaveBeenCalled();
+    expect(purchaseInputs).toHaveLength(0);
   });
 
   it('updates the product prices from the newly created batch', async () => {
     const createBatchDto = {
-      quantityInitial: 1,
-      expirationDate: new Date('2026-02-01'),
-      conservationMethod: ConservationMethod.REFRIGERACION,
-      qualityStatus: QualityStatus.ACEPTADO,
-      productId: 4,
+      code: 'L-000002',
       providerId: 5,
-      priceUnitInGrOrMl: 2,
+      products: [
+        {
+          quantityInitial: 1,
+          expirationDate: new Date('2026-02-01'),
+          conservationMethod: ConservationMethod.REFRIGERACION,
+          qualityStatus: QualityStatus.ACEPTADO,
+          productId: 4,
+          priceUnitInGrOrMl: 2,
+        },
+      ],
     } satisfies CreateBatchDto;
     const batchRepository = {
       create: vi.fn((value) => value),
       save: vi.fn(async (value) => ({ id: 1, ...value })),
     };
     const productRepository = {
-      findOne: vi.fn().mockResolvedValue({ id: 4, quantityInGrams: 10, priceUnit: 1.5 }),
+      findOne: vi.fn().mockResolvedValue({
+        id: 4,
+        code: 'P-4',
+        abbreviationUnitSiesa: 'g',
+        quantityInGrams: 10,
+        priceUnit: 1.5,
+      }),
       save: vi.fn(),
+    };
+    const providerRepository = {
+      findOne: vi.fn().mockResolvedValue({ id: 5, nit: '900123456' }),
     };
     const inventoryMovementsRepository = {
       create: vi.fn((value) => value),
@@ -221,11 +340,12 @@ describe('BatchsService', () => {
     };
     repository.manager.transaction.mockImplementation((callback) =>
       callback({
-        getRepository: (entity: typeof Batch | typeof Product | typeof InventoryMovement | typeof TypeMovement) => {
+        getRepository: (entity: typeof Batch | typeof Product | typeof InventoryMovement | typeof MovementType) => {
           if (entity === Batch) return batchRepository;
           if (entity === Product) return productRepository;
           if (entity === InventoryMovement) return inventoryMovementsRepository;
-          return typeMovementsRepository;
+          if (entity === MovementType) return typeMovementsRepository;
+          return providerRepository;
         },
       }),
     );
@@ -239,7 +359,15 @@ describe('BatchsService', () => {
     });
     expect(productRepository.findOne).toHaveBeenCalledWith({
       where: { id: 4 },
-      select: { id: true, quantityInGrams: true, priceUnit: true },
+      relations: { unitsMeasurement: true },
+      select: {
+        id: true,
+        code: true,
+        abbreviationUnitSiesa: true,
+        quantityInGrams: true,
+        priceUnit: true,
+        unitsMeasurement: { id: true, abbreviation: true },
+      },
     });
   });
 
@@ -253,24 +381,35 @@ describe('BatchsService', () => {
       save: vi.fn(),
     };
     const typeMovementsRepository = { findOne: vi.fn().mockResolvedValue(null) };
+    const providerRepository = {
+      findOne: vi.fn().mockResolvedValue({ id: 5, nit: '900123456' }),
+    };
     repository.manager.transaction.mockImplementation((callback) =>
       callback({
-        getRepository: (entity: typeof Batch | typeof InventoryMovement | typeof TypeMovement) => {
+        getRepository: (entity: typeof Batch | typeof InventoryMovement | typeof MovementType) => {
           if (entity === Batch) return batchRepository;
           if (entity === InventoryMovement) return inventoryMovementsRepository;
-          return typeMovementsRepository;
+          if (entity === MovementType) return typeMovementsRepository;
+          return providerRepository;
         },
       }),
     );
 
     await expect(
       service.create({
-        expirationDate: new Date('2026-02-01'),
-        quantityInitial: 12,
-        productId: 4,
+        code: 'L-000003',
         providerId: 5,
-        observation: 'Test batch',
-        imageUrl: 'batch.png',
+        products: [
+          {
+            expirationDate: new Date('2026-02-01'),
+            quantityInitial: 12,
+            productId: 4,
+            conservationMethod: ConservationMethod.REFRIGERACION,
+            qualityStatus: QualityStatus.ACEPTADO,
+            observation: 'Test batch',
+            imageUrl: 'batch.png',
+          },
+        ],
       }),
     ).rejects.toThrow('ENTRADA');
     expect(inventoryMovementsRepository.save).not.toHaveBeenCalled();
@@ -279,12 +418,19 @@ describe('BatchsService', () => {
   it('requires a positive initial batch quantity', async () => {
     await expect(
       service.create({
-        expirationDate: new Date('2026-02-01'),
-        quantityInitial: 0,
-        productId: 4,
+        code: 'L-000004',
         providerId: 5,
-        observation: 'Test batch',
-        imageUrl: 'batch.png',
+        products: [
+          {
+            expirationDate: new Date('2026-02-01'),
+            quantityInitial: 0,
+            productId: 4,
+            conservationMethod: ConservationMethod.REFRIGERACION,
+            qualityStatus: QualityStatus.ACEPTADO,
+            observation: 'Test batch',
+            imageUrl: 'batch.png',
+          },
+        ],
       }),
     ).rejects.toThrow('mayor que cero');
     expect(repository.manager.transaction).not.toHaveBeenCalled();

@@ -1,15 +1,15 @@
 import { BadRequestException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { TypeMovement } from '../entities/type.movement.entity.js';
-import { CreateTypeMovementDto } from '../dto/create-type.movement.dto.js';
-import { UpdateTypeMovementDto } from '../dto/update-type.movement.dto.js';
+import { MovementType } from '../entities/type.movement.entity.js';
+import { CreateMovementTypeDto } from '../dto/create-type.movement.dto.js';
+import { UpdateMovementTypeDto } from '../dto/update-type.movement.dto.js';
 
 @Injectable()
-export class TypeMovementService {
+export class MovementTypeService {
   constructor(
-    @InjectRepository(TypeMovement)
-    private readonly typeMovementsRepository: Repository<TypeMovement>,
+    @InjectRepository(MovementType)
+    private readonly typeMovementsRepository: Repository<MovementType>,
   ) {}
 
   findAll() {
@@ -24,7 +24,7 @@ export class TypeMovementService {
     return typeMovement;
   }
 
-  async create(createTypeMovementDto: CreateTypeMovementDto) {
+  async create(createTypeMovementDto: CreateMovementTypeDto) {
     try {
       return await this.typeMovementsRepository.save(createTypeMovementDto);
     } catch (error) {
@@ -35,7 +35,7 @@ export class TypeMovementService {
     }
   }
 
-  async update(id: number, updateTypeMovementDto: UpdateTypeMovementDto) {
+  async update(id: number, updateTypeMovementDto: UpdateMovementTypeDto) {
     const typeMovement = await this.findOne(id);
     try {
       const updatedTypeMovement = this.typeMovementsRepository.merge(typeMovement, updateTypeMovementDto);

@@ -7,23 +7,25 @@ import { SiesaProductMapper } from '../../siesa.import/mappers/siesa-product.map
 import { In, Repository } from 'typeorm';
 import { Product } from '../../products/entities/product.entity.js';
 import { InjectRepository } from '@nestjs/typeorm';
-import { SiesaThirdPartyMapper } from '../../siesa.import/mappers/siesa-provider.mapper.js';
+import { SiesaProviderMapper } from '../../siesa.import/mappers/siesa-provider.mapper.js';
 import { Provider } from '../../providers/entities/provider.entity.js';
+import { ExecuteSiesaImportDto } from '../dtos/execute.siesa.import.dto.js';
+import { SiesaConfiguration } from '../entities/siesa-configuration.entity.js';
 
-const DEFAULT_API_URL = 'https://serviciosqa.siesacloud.com/api/siesa/v3/ejecutarconsultaestandar';
 
+const SIESA_CONFIGURATION_ID = 1;
 const DEFAULT_COMPANY_ID = '8193';
 
 const MAX_PAGE_SIZE = 100;
 const MAX_ADDITIONAL_PARAMETERS = 20;
 const MAX_PARAMETER_LENGTH = 2000;
 const REQUEST_TIMEOUT_MS = 15_000;
+const IMPORT_TIMEOUT_MS = 360_000; // 60 segundos (o 90_000) para importaciones POST
 
 const RESERVED_PARAMETERS = new Set(['idcompania', 'descripcion', 'paginacion', 'numpag', 'tampag', 'params']);
 
 @Injectable()
 export class SiesaService {
-  private readonly apiUrl: URL;
   private readonly companyId: string;
   private readonly conniKey: string;
   private readonly conniToken: string;
@@ -35,19 +37,10 @@ export class SiesaService {
 
     @InjectRepository(Provider)
     private readonly providersRepository: Repository<Provider>,
+
+    @InjectRepository(SiesaConfiguration)
+    private readonly siesaConfigurationRepository: Repository<SiesaConfiguration>,
   ) {
-    const apiUrl = this.configService.get('SIESA_API_URL', { infer: true }) ?? DEFAULT_API_URL;
-
-    try {
-      this.apiUrl = new URL(apiUrl);
-    } catch {
-      throw new InternalServerErrorException('La URL de Siesa no tiene un formato válido.');
-    }
-
-    if (this.apiUrl.protocol !== 'https:' || this.apiUrl.username || this.apiUrl.password || this.apiUrl.hash) {
-      throw new Error('SIESA_API_URL debe ser una URL HTTPS válida.');
-    }
-
     this.companyId = (this.configService.get('SIESA_COMPANY_ID', { infer: true }) ?? DEFAULT_COMPANY_ID).trim();
 
     this.conniKey = this.configService.getOrThrow('CONNI_KEY', { infer: true });
@@ -59,8 +52,108 @@ export class SiesaService {
     }
   }
 
+  async getApiUrl(): Promise<string> {
+    const configuration = await this.siesaConfigurationRepository.findOneBy({
+      id: SIESA_CONFIGURATION_ID,
+    });
+
+    const rawUrl =
+      configuration?.apiUrl?.trim() ||
+      this.configService.get<string>('SIESA_API_URL', { infer: true })?.trim();
+
+    if (!rawUrl) {
+      throw new InternalServerErrorException(
+        'No se encontró una URL configurada para Siesa API',
+      );
+    }
+
+    return this.validateApiUrl(rawUrl).toString();
+  }
+
+  async updateApiUrl(apiUrl: string): Promise<{ apiUrl: string }> {
+    const normalizedUrl = this.validateApiUrl(apiUrl).toString();
+    await this.siesaConfigurationRepository.save({
+      id: SIESA_CONFIGURATION_ID,
+      apiUrl: normalizedUrl,
+    });
+    return { apiUrl: normalizedUrl };
+  }
+
+  private validateApiUrl(apiUrl: string): URL {
+    let url: URL;
+
+    try {
+      url = new URL(apiUrl);
+    } catch {
+      throw new BadRequestException('La URL de Siesa no tiene un formato válido.');
+    }
+
+    if (url.protocol !== 'https:' || url.username || url.password || url.hash) {
+      throw new BadRequestException('La URL de Siesa debe ser HTTPS y no puede contener credenciales ni fragmentos.');
+    }
+
+    return url;
+  }
+
   // En siesa.service.ts
   async consultarProductosNuevos() {
+    const tamPag = 100;
+
+    // 1. Función recursiva para traer TODAS las páginas de Siesa
+    const obtenerResultados = async (numPag: number, acumulados: any[] = []): Promise<any[]> => {
+      const response = await this.ejecutarConsulta({
+        descripcion: SIESA_QUERIES.PRODUCTS,
+        numPag,
+        tamPag,
+        parametros: `f120_referencia > ''370000'' AND f120_referencia < ''380000''`,
+      });
+
+      // Usamos tu método extractRows para sacar el arreglo de la respuesta
+      const items = this.extractRows(response) || [];
+
+      if (items.length === 0) {
+        return acumulados;
+      }
+
+      const resultados = acumulados.concat(items);
+      return items.length < tamPag ? resultados : obtenerResultados(numPag + 1, resultados);
+    };
+
+    // 2. Ejecutamos la recursión para obtener el listado crudo completo
+    const todosLosItemsSiesa = await obtenerResultados(1);
+
+    // Si Siesa no devolvió nada, cortamos aquí
+    if (todosLosItemsSiesa.length === 0) {
+      return { totalNuevos: 0, items: [] };
+    }
+
+    // 3. Mapeamos la data cruda a tu modelo de productos
+    const products = todosLosItemsSiesa.map((item: any) => SiesaProductMapper.fromSiesa(item));
+    const references = products.map((item) => item.reference);
+
+    // 4. Consultamos en base de datos cuáles referencias YA existen
+    const existingProducts = await this.productsRepository.find({
+      where: {
+        code: In(references),
+      },
+      select: {
+        code: true,
+      },
+    });
+
+    const existingIds = new Set(existingProducts.map((product) => product.code));
+
+    // 5. FILTRAMOS para quedarnos SOLO con los que NO existen en el Set
+    const nuevosProductos = products.filter((item) => !existingIds.has(item.reference));
+
+    // 6. Retornamos únicamente los nuevos
+    return {
+      totalNuevos: nuevosProductos.length,
+      items: nuevosProductos,
+    };
+  }
+
+  async consultarMateriasPrimas() {
     const tamPag = 100;
 
     // 1. Función recursiva para traer TODAS las páginas de Siesa
@@ -117,13 +210,13 @@ export class SiesaService {
     };
   }
 
-  async consultarTercerosNuevos() {
+  async consultarProveedoresNuevos() {
     const tamPag = 100;
 
     // 1. Función recursiva para traer TODAS las páginas de Siesa
     const obtenerResultados = async (numPag: number, acumulados: any[] = []): Promise<any[]> => {
       const response = await this.ejecutarConsulta({
-        descripcion: SIESA_QUERIES.THIRD_PARTIES,
+        descripcion: SIESA_QUERIES.PROVIDERS,
         numPag,
         tamPag,
       });
@@ -148,7 +241,7 @@ export class SiesaService {
     }
 
     // 3. Mapeamos la data cruda a tu modelo de productos
-    const thirdParties = todosLosItemsSiesa.map((item: any) => SiesaThirdPartyMapper.fromSiesa(item));
+    const thirdParties = todosLosItemsSiesa.map((item: any) => SiesaProviderMapper.fromSiesa(item));
     const references = thirdParties.map((item) => item.reference);
 
     // 4. Consultamos en base de datos cuáles referencias YA existen
@@ -181,7 +274,7 @@ export class SiesaService {
 
     this.validateQuery(query);
 
-    const url = new URL(this.apiUrl);
+    const url = new URL(await this.getApiUrl());
 
     url.searchParams.set('idCompania', this.companyId);
     url.searchParams.set('descripcion', descripcion.trim());
@@ -239,6 +332,87 @@ export class SiesaService {
 
     if (!Number.isSafeInteger(value) || value < 1 || value > max) {
       throw new BadRequestException(`${name} debe estar entre 1 y ${max}.`);
+    }
+  }
+
+  /**
+   * Ejecuta el conector de importación estándar de Siesa (POST)
+   */
+  async ejecutarImportacionEstandar(params: ExecuteSiesaImportDto): Promise<unknown> {
+    const { idDocumento, nombreDocumento, datos } = params;
+
+    if (!idDocumento || !nombreDocumento) {
+      throw new BadRequestException('idDocumento y nombreDocumento son obligatorios para importar.');
+    }
+
+    // Asegúrate de que la URL base coincida. Si tienes DEFAULT_API_URL apuntando
+    // a "ejecutarconsultaestandar", podrías necesitar extraer el host base.
+    // Asumiendo que this.apiUrl base es algo como 'https://serviciosqa.siesacloud.com/api/siesa/v3/'
+    // Construimos la URL correcta reemplazando o ajustando el pathname:
+    const apiUrl = new URL(await this.getApiUrl());
+    const url = new URL(apiUrl.origin + '/api/siesa/v3/conectoresimportarestandar');
+
+    url.searchParams.set('idCompania', this.companyId);
+    url.searchParams.set('idDocumento', idDocumento.toString());
+    url.searchParams.set('nombreDocumento', nombreDocumento.trim());
+
+    return this.sendPostRequest(url, datos);
+  }
+
+  /**
+   * Ejecuta la petición HTTP POST a Siesa.
+   */
+  private async sendPostRequest(url: URL, bodyData: any): Promise<unknown> {
+    const timeoutSignal = AbortSignal.timeout(IMPORT_TIMEOUT_MS);
+    let response: Response;
+
+    // Siesa a veces requiere que los conectores estándar vayan en formato JSON o como un XML en un JSON.
+    // Depende del conector, pero por defecto enviaremos JSON.
+    const bodyContent = typeof bodyData === 'string' ? bodyData : JSON.stringify(bodyData);
+
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          connikey: this.conniKey,
+          conniToken: this.conniToken,
+        },
+        body: bodyContent,
+        signal: timeoutSignal,
+      });
+    } catch {
+      if (timeoutSignal.aborted) {
+        throw new GatewayTimeoutException('La importación a Siesa excedió el tiempo de espera.');
+      }
+
+      throw new BadGatewayException('No fue posible comunicarse con Siesa para la importación.');
+    }
+
+    if (!response.ok) {
+      throw new BadGatewayException(`Siesa respondió con el estado HTTP ${response.status} durante la importación.`);
+    }
+
+    let responseBody: string;
+
+    try {
+      responseBody = await response.text();
+    } catch {
+      if (timeoutSignal.aborted) {
+        throw new GatewayTimeoutException('La importación a Siesa excedió el tiempo de espera al leer la respuesta.');
+      }
+      throw new BadGatewayException('Siesa envió una respuesta incompleta.');
+    }
+
+    if (!response.headers.get('content-type')?.toLowerCase().includes('json')) {
+      return responseBody;
+    }
+
+    try {
+      return JSON.parse(responseBody) as unknown;
+    } catch {
+      throw new BadGatewayException('Siesa devolvió una respuesta JSON inválida.');
     }
   }
 

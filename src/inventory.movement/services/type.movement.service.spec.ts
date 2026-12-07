@@ -1,11 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { TypeMovementService } from './type.movement.service.js';
-import { TypeMovement } from '../entities/type.movement.entity.js';
+import { MovementTypeService } from './type.movement.service.js';
+import { MovementType } from '../entities/type.movement.entity.js';
 
 describe('TypeMovementService', () => {
-  let service: TypeMovementService;
+  let service: MovementTypeService;
   let repository: {
     find: ReturnType<typeof vi.fn>;
     findOne: ReturnType<typeof vi.fn>;
@@ -24,10 +24,10 @@ describe('TypeMovementService', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [TypeMovementService, { provide: getRepositoryToken(TypeMovement), useValue: repository }],
+      providers: [MovementTypeService, { provide: getRepositoryToken(MovementType), useValue: repository }],
     }).compile();
 
-    service = module.get<TypeMovementService>(TypeMovementService);
+    service = module.get<MovementTypeService>(MovementTypeService);
   });
 
   it('should be defined', () => {
@@ -61,7 +61,7 @@ describe('TypeMovementService', () => {
   });
 
   it('updates a movement type', async () => {
-    const typeMovement = { id: 1, name: 'Entrada', isActive: true } as TypeMovement;
+    const typeMovement = { id: 1, name: 'Entrada', isActive: true } as MovementType;
     const updatedTypeMovement = { id: 1, name: 'Ingreso', isActive: true };
     repository.findOne.mockResolvedValue(typeMovement);
     repository.merge.mockReturnValue(updatedTypeMovement);
@@ -73,7 +73,7 @@ describe('TypeMovementService', () => {
   });
 
   it('removes an existing movement type', async () => {
-    const typeMovement = { id: 1, name: 'Entrada', isActive: true } as TypeMovement;
+    const typeMovement = { id: 1, name: 'Entrada', isActive: true } as MovementType;
     repository.findOne.mockResolvedValue(typeMovement);
 
     await expect(service.remove(1)).resolves.toBeUndefined();

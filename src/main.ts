@@ -46,6 +46,9 @@ async function bootstrap() {
 
   await app.listen(port);
 
+  const server = app.getHttpServer();
+  server.setTimeout(240_000);
+
   console.log(`Application running on: ${await app.getUrl()}`);
 }
 await bootstrap();

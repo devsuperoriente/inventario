@@ -1,8 +1,8 @@
 import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { InventoryMovement } from './inventory.movement.entity.js';
 
-@Entity({ name: 'type_movements' })
-export class TypeMovement {
+@Entity({ name: 'movement_types' })
+export class MovementType {
   @PrimaryGeneratedColumn()
   id: number;
 

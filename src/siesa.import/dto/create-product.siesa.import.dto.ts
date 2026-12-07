@@ -17,6 +17,11 @@ export class ProductImportItemDto {
   @IsOptional()
   @IsString()
   @MaxLength(30)
+  unitSiesa?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
   unit?: string | null;
 }
 

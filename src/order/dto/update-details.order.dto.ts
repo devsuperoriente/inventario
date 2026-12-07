@@ -1,4 +1,4 @@
 import { PartialType } from '@nestjs/swagger';
-import { CreateDetailsOrderDto } from './create-details.order.dto.js';
+import { CreateOrderDetailDto } from './create-details.order.dto.js';
 
-export class UpdateDetailsOrderDto extends PartialType(CreateDetailsOrderDto) {}
+export class UpdateOrderDetailDto extends PartialType(CreateOrderDetailDto) {}

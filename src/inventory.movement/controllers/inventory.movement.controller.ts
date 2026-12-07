@@ -5,38 +5,40 @@ import { UpdateInventoryMovementDto } from '../dto/update-inventory.movement.dto
 import { RequirePermissions } from '../../roles/decorators/require-permissions.decorator.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../roles/guards/roles.guard.js';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
 @Controller('movimientos-inventario')
+@ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class InventoryMovementController {
   constructor(private readonly inventoryMovementService: InventoryMovementService) {}
 
-  @RequirePermissions('inventory_movements:create')
   @Post()
+  @RequirePermissions('movimientos-inventario:create')
   create(@Body() createInventoryMovementDto: CreateInventoryMovementDto) {
     return this.inventoryMovementService.create(createInventoryMovementDto);
   }
-
-  @RequirePermissions('inventory_movements:read')
+  
   @Get()
+  @RequirePermissions('movimientos-inventario:read')
   findAll() {
     return this.inventoryMovementService.findAll();
   }
 
-  @RequirePermissions('inventory_movements:read')
   @Get(':id')
+  @RequirePermissions('movimientos-inventario:read')
   findOne(@Param('id') id: string) {
     return this.inventoryMovementService.findOne(+id);
   }
 
-  @RequirePermissions('inventory_movements:update')
   @Put(':id')
+  @RequirePermissions('movimientos-inventario:update')
   update(@Param('id') id: string, @Body() updateInventoryMovementDto: UpdateInventoryMovementDto) {
     return this.inventoryMovementService.update(+id, updateInventoryMovementDto);
   }
 
-  @RequirePermissions('inventory_movements:delete')
   @Delete(':id')
+  @RequirePermissions('movimientos-inventario:delete')
   remove(@Param('id') id: string) {
     return this.inventoryMovementService.remove(+id);
   }

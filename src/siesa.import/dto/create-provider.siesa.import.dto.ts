@@ -1,7 +1,7 @@
 import { ArrayMinSize, IsArray, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 
-export class ThirdPartyImportItemDto {
+export class ProviderImportItemDto {
   @IsString()
   @MaxLength(100)
   nit: string;
@@ -11,10 +11,10 @@ export class ThirdPartyImportItemDto {
   name: string;
 }
 
-export class ImportThirdPartyDto {
+export class ImportProviderDto {
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
-  @Type(() => ThirdPartyImportItemDto)
-  items: ThirdPartyImportItemDto[];
+  @Type(() => ProviderImportItemDto)
+  items: ProviderImportItemDto[];
 }

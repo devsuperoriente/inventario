@@ -1,13 +1,19 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsDate, IsDecimal, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString } from 'class-validator';
+import { ArrayMinSize, IsArray, IsBoolean, IsDate, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, MaxLength, ValidateNested } from 'class-validator';
 import { ConservationMethod } from '../enums/conservation-method.enum.js';
 import { QualityStatus } from '../enums/quality-status.enum.js';
 import { IsValidConservationTemperature } from '../../utils/validators/is-valid-conservation-temperature.validator.js';
 
-export class CreateBatchDto {
+export class CreateBatchProductDto {
+  @Type(() => Number)
+  @IsNumber()
+  @IsPositive()
+  productId: number;
+
   @IsString()
-  @IsOptional()
-  code?: string;
+  @IsNotEmpty({ message: 'El código de la factura es obligatorio' })
+  @MaxLength(100, { message: 'El codigo de la factura no puede superar los 100 caracteres' })
+  invoiceCode: string;
 
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
@@ -18,11 +24,6 @@ export class CreateBatchDto {
   @IsNumber()
   @IsOptional()
   quantityAvailable?: number;
-
-  @Type(() => Date)
-  @IsDate()
-  @IsOptional()
-  entryDate?: Date;
 
   @Type(() => Date)
   @IsDate()
@@ -86,21 +87,44 @@ export class CreateBatchDto {
 
   @Type(() => Number)
   @IsNumber()
-  productId: number;
+  @IsOptional()
+  priceUnitInGrOrMl?: number;
 
   @Type(() => Number)
   @IsNumber()
-  providerId: number;
-
   @IsOptional()
-  @IsNumber()
-  priceUnitInGrOrMl?: number;
+  priceUnitInGrOrMlWithTax?: number;
 
-  @IsOptional()
+  @Type(() => Number)
   @IsNumber()
+  @IsOptional()
   priceUnitInKgOrL?: number;
 
-  @IsOptional()
+  @Type(() => Number)
   @IsNumber()
+  @IsOptional()
   priceTotal?: number;
+}
+
+export class CreateBatchDto {
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  code: string;
+
+  @Type(() => Number)
+  @IsNumber()
+  @IsPositive()
+  providerId: number;
+
+  @Type(() => Date)
+  @IsDate()
+  @IsOptional()
+  entryDate?: Date;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CreateBatchProductDto)
+  products: CreateBatchProductDto[];
 }
