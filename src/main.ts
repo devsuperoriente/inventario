@@ -34,7 +34,7 @@ async function bootstrap() {
 
   // Debe coincidir con el origen real del frontend React
   app.enableCors({
-    origin: process.env.FRONTEND_URL ?? 'http://localhost:5173',
+    origin: process.env.FRONTEND_URL ?? 'https://inventario-production-5ceeafdf.up.railway.app/',
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
